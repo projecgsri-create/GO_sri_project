@@ -42,6 +42,9 @@ public class CaptainController {
     JavaMailSender emailSender;
 
     @Autowired
+    private com.project.project1.config.EmailService emailService;
+
+    @Autowired
     JwtUtil jwtUtil;
 
     @Autowired
@@ -71,7 +74,6 @@ public class CaptainController {
         Map<String, Object> response = new HashMap<>();
         try {
             Captain u = new Captain();
-            SimpleMailMessage message = new SimpleMailMessage();
             Optional<Captain> check = captainRepository.findByUseremail(useremail);
             u.setUserName(userName);
             u.setUseremail(useremail);
@@ -89,11 +91,7 @@ public class CaptainController {
             tempCaptains.put(useremail, u);
             String otp = generateOtp();
             storeOTP.put(useremail, otp);
-            message.setFrom("pkumarsaini178@gmail.com");
-            message.setTo(useremail);
-            message.setSubject("OTP Verification - Project");
-            message.setText("Your OTP is: " + otp);
-            emailSender.send(message);
+            emailService.sendEmail(useremail, "OTP Verification - Project", "Your OTP is: " + otp);
 
             response.put("status", "success");
             response.put("message", "OTP sent");
@@ -150,12 +148,7 @@ public class CaptainController {
         try {
             String otp = generateOtp();
             storeOTP.put(email, otp);
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom("pkumarsaini178@gmail.com");
-            message.setTo(email);
-            message.setSubject("Resend OTP - Project");
-            message.setText("Your OTP is: " + otp);
-            emailSender.send(message);
+            emailService.sendEmail(email, "Resend OTP - Project", "Your OTP is: " + otp);
             response.put("status", "success");
             response.put("message", "OTP resent successfully");
             response.put("email", email);
@@ -416,12 +409,7 @@ public class CaptainController {
         if (userExists.isPresent()) {
             String generatedOtp = String.valueOf(100000 + new Random().nextInt(900000));
             storeOTP.put(email, generatedOtp);
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom("pkumarsaini178@gmail.com");
-            message.setTo(email);
-            message.setSubject("OTP for Password Reset - Project");
-            message.setText("Your OTP for password reset is: " + generatedOtp);
-            emailSender.send(message);
+            emailService.sendEmail(email, "OTP for Password Reset - Project", "Your OTP for password reset is: " + generatedOtp);
             response.put("status", "success");
             response.put("message", "OTP sent for password reset");
             response.put("email", email);

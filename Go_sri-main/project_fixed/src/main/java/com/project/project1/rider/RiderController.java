@@ -37,6 +37,9 @@ public class RiderController {
     @Autowired
     JavaMailSender emailSender;
 
+    @Autowired
+    private com.project.project1.config.EmailService emailService;
+
     public static final Map<String, String> storeOTP = new java.util.concurrent.ConcurrentHashMap<>();
     public static final Map<String, RiderEntity> tempRiders = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -503,12 +506,8 @@ public class RiderController {
     }
 
     private void sendOtpEmail(String toEmail, String otp, String subject) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom("pkumarsaini178@gmail.com");
-        message.setTo(toEmail);
-        message.setSubject(subject);
-        message.setText("Namaste!\n\nYour OTP is: " + otp + "\n\nDo not share this with anyone.\n\nProject Team");
-        emailSender.send(message);
+        String body = "Namaste!\n\nYour OTP is: " + otp + "\n\nDo not share this with anyone.\n\nProject Team";
+        emailService.sendEmail(toEmail, subject, body);
     }
 
     private String getLoggedInUserEmail() {
