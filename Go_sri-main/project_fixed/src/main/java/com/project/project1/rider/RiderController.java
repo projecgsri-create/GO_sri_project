@@ -1,0 +1,521 @@
+package com.project.project1.rider;
+
+import com.project.project1.jwt.JwtUtil;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+@RestController
+@Tag(name = "Rider Controller", description = "Rider Registration, Login, OTP, Password and Profile REST APIs")
+public class RiderController {
+
+    @Autowired
+    RiderService riderService;
+
+    @Autowired
+    JwtUtil jwtUtil;
+
+    @Autowired
+    RiderRepository riderRepository;
+
+    @Autowired
+    JavaMailSender emailSender;
+
+    public static final Map<String, String> storeOTP = new java.util.concurrent.ConcurrentHashMap<>();
+    public static final Map<String, RiderEntity> tempRiders = new java.util.concurrent.ConcurrentHashMap<>();
+
+    @Operation(summary = "API Health Check / Root")
+    @GetMapping("/")
+    public ResponseEntity<Map<String, Object>> firstpage() {
+        return ResponseEntity.ok(Map.of("status", "success", "message", "GoSri REST API Backend is running"));
+    }
+
+    @Operation(summary = "Rider Sign-in Form Info")
+    @GetMapping("/riderSignInForm")
+    public ResponseEntity<Map<String, Object>> riderSignInForm() {
+        return ResponseEntity.ok(Map.of("status", "success", "message", "Rider registration endpoint"));
+    }
+
+    @Operation(summary = "Rider Register karo aur OTP bhejo")
+    @PostMapping("/riderSignInForm")
+    public ResponseEntity<Map<String, Object>> savedata(
+            @RequestParam String userName,
+            @RequestParam String useremail,
+            @RequestParam String phone_no,
+            @RequestParam String gender) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            RiderEntity u = new RiderEntity();
+            Optional<RiderEntity> check = riderRepository.findByUseremail(useremail);
+            u.setUserName(userName);
+            u.setUseremail(useremail);
+            u.setPhone_no(phone_no);
+            u.setGender(gender);
+
+            if (check.isPresent()) {
+                if (riderService.isEmailWithPasswordSet(useremail)) {
+                    response.put("status", "error");
+                    response.put("message", "accountExists");
+                    return ResponseEntity.badRequest().body(response);
+                }
+                String otp = String.valueOf(1000 + new Random().nextInt(9000));
+                storeOTP.put(useremail, otp);
+                tempRiders.put(useremail, u);
+                sendOtpEmail(useremail, otp, "OTP Verification - Project");
+                response.put("status", "success");
+                response.put("message", "OTP sent");
+                response.put("email", useremail);
+                response.put("otp", otp);
+                return ResponseEntity.ok(response);
+            } else {
+                tempRiders.put(useremail, u);
+                String otp = String.valueOf(1000 + new Random().nextInt(9000));
+                storeOTP.put(useremail, otp);
+                sendOtpEmail(useremail, otp, "OTP Verification - Project");
+                response.put("status", "success");
+                response.put("message", "OTP sent");
+                response.put("email", useremail);
+                response.put("otp", otp);
+                return ResponseEntity.ok(response);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.put("status", "error");
+            response.put("message", "fill_all_fields");
+            return ResponseEntity.badRequest().body(response);
+        }
+    }
+
+    @Operation(summary = "Resend Rider OTP")
+    @GetMapping("/rider/resendOtp")
+    public ResponseEntity<Map<String, Object>> resendOtp(@RequestParam String email) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            String otp = String.valueOf(1000 + new Random().nextInt(9000));
+            storeOTP.put(email, otp);
+            sendOtpEmail(email, otp, "Resend OTP - Project1");
+            response.put("status", "success");
+            response.put("message", "OTP resent successfully");
+            response.put("email", email);
+            response.put("otp", otp);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.put("status", "error");
+            response.put("message", "failed");
+            return ResponseEntity.status(500).body(response);
+        }
+    }
+
+    @Operation(summary = "OTP Page Info")
+    @GetMapping("/riderotpverify")
+    public ResponseEntity<Map<String, Object>> showOtpPage(@RequestParam String email, @RequestParam(required = false) String error) {
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("status", "success");
+        resp.put("email", email);
+        String savedOtp = storeOTP.get(email);
+        if (savedOtp != null) {
+            resp.put("otp", savedOtp);
+        }
+        if (error != null) resp.put("error", error);
+        resp.put("message", "Rider OTP verify endpoint");
+        return ResponseEntity.ok(resp);
+    }
+
+    @Operation(summary = "OTP Verify karo")
+    @PostMapping("/riderotpverify")
+    public ResponseEntity<Map<String, Object>> verifyOtp(@RequestParam String otp, @RequestParam String email) {
+        Map<String, Object> response = new HashMap<>();
+        String savedOtp = storeOTP.get(email);
+        if (savedOtp != null && savedOtp.equals(otp)) {
+            storeOTP.remove(email);
+            response.put("status", "success");
+            response.put("message", "OTP verified successfully");
+            response.put("email", email);
+            return ResponseEntity.ok(response);
+        }
+        response.put("status", "error");
+        response.put("message", "invalidOtp");
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    @Operation(summary = "Set Password Page Info")
+    @GetMapping("/riderSetPassword")
+    public ResponseEntity<Map<String, Object>> showSetPasswordPage(
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String error) {
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("status", "success");
+        if (email != null) resp.put("email", email);
+        if (error != null) resp.put("error", error);
+        resp.put("message", "Rider set password endpoint");
+        return ResponseEntity.ok(resp);
+    }
+
+    @Operation(summary = "Password Save karo")
+    @PostMapping("/riderSetPassword")
+    public ResponseEntity<Map<String, Object>> updatePassword(
+            @RequestParam String email,
+            @RequestParam String password,
+            @RequestParam String confirmPassword,
+            HttpServletResponse response) {
+        Map<String, Object> resp = new HashMap<>();
+        if (password == null || password.isEmpty() || confirmPassword == null || confirmPassword.isEmpty()) {
+            resp.put("status", "error");
+            resp.put("message", "emptyFields");
+            return ResponseEntity.badRequest().body(resp);
+        }
+        if (!password.equals(confirmPassword)) {
+            resp.put("status", "error");
+            resp.put("message", "passwordMismatch");
+            return ResponseEntity.badRequest().body(resp);
+        }
+
+        if (tempRiders.containsKey(email)) {
+            RiderEntity tempRider = tempRiders.get(email);
+            riderRepository.save(tempRider);
+        }
+
+        RiderEntity updatedRider = riderService.updatePassword(email, password, confirmPassword);
+        if (updatedRider != null) {
+            tempRiders.remove(email);
+            String token = jwtUtil.generateToken(email, "ROLE_RIDER");
+            Cookie jwtCookie = new Cookie("jwt", token);
+            jwtCookie.setHttpOnly(true);
+            jwtCookie.setPath("/");
+            jwtCookie.setMaxAge(86400);
+            response.addCookie(jwtCookie);
+
+            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
+            expiryCookie.setHttpOnly(false);
+            expiryCookie.setPath("/");
+            expiryCookie.setMaxAge(86400);
+            response.addCookie(expiryCookie);
+
+            resp.put("status", "success");
+            resp.put("message", "Password set successfully");
+            resp.put("token", token);
+            resp.put("email", email);
+            return ResponseEntity.ok(resp);
+        }
+        resp.put("status", "error");
+        resp.put("message", "riderNotFound");
+        return ResponseEntity.badRequest().body(resp);
+    }
+
+    @Operation(summary = "Login Page Info")
+    @GetMapping("/riderLogin")
+    public ResponseEntity<Map<String, Object>> showLoginPage(
+            @RequestParam(required = false) String error,
+            @RequestParam(required = false) String success) {
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("status", "success");
+        if (error != null) resp.put("error", error);
+        if (success != null) resp.put("success", success);
+        resp.put("message", "Rider login endpoint");
+        return ResponseEntity.ok(resp);
+    }
+
+    @Operation(summary = "Login karo")
+    @PostMapping("/riderLogin")
+    public ResponseEntity<Map<String, Object>> loginRider(
+            @RequestParam String email,
+            @RequestParam String password,
+            HttpServletResponse response) {
+        Map<String, Object> resp = new HashMap<>();
+        RiderEntity rider = riderService.loginUser(email, password);
+        if (rider != null) {
+            String token = jwtUtil.generateToken(email, "ROLE_RIDER");
+            Cookie jwtCookie = new Cookie("jwt", token);
+            jwtCookie.setHttpOnly(true);
+            jwtCookie.setPath("/");
+            jwtCookie.setMaxAge(86400);
+            response.addCookie(jwtCookie);
+
+            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
+            expiryCookie.setHttpOnly(false);
+            expiryCookie.setPath("/");
+            expiryCookie.setMaxAge(86400);
+            response.addCookie(expiryCookie);
+            resp.put("redirect","homepage");
+            resp.put("status", "success");
+            resp.put("message", "Login successful");
+            resp.put("token", token);
+            resp.put("email", email);
+            return ResponseEntity.ok(resp);
+        }
+        resp.put("status", "error");
+        resp.put("message", "invalidCredentials");
+        return ResponseEntity.badRequest().body(resp);
+    }
+
+    @Operation(summary = "Logout karo")
+    @GetMapping("/riderLogout")
+    public ResponseEntity<Map<String, Object>> logout(HttpServletResponse response, HttpServletRequest request) {
+        Cookie jwtCookie = new Cookie("jwt", "");
+        jwtCookie.setHttpOnly(true);
+        jwtCookie.setPath("/");
+        jwtCookie.setMaxAge(0);
+        response.addCookie(jwtCookie);
+
+        Cookie expiryCookie = new Cookie("jwt_expiry", "");
+        expiryCookie.setHttpOnly(false);
+        expiryCookie.setPath("/");
+        expiryCookie.setMaxAge(0);
+        response.addCookie(expiryCookie);
+
+        SecurityContextHolder.clearContext();
+        jakarta.servlet.http.HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("status", "success");
+        resp.put("message", "Logged out successfully");
+        return ResponseEntity.ok(resp);
+    }
+
+    @Operation(summary = "Profile Save karo with Image")
+    @PostMapping("/riderSaveProfile")
+    public ResponseEntity<Map<String, Object>> saveProfile(
+            @RequestParam String userName,
+            @RequestParam String phone_no,
+            @RequestParam String useremail,
+            @RequestParam String street,
+            @RequestParam String city,
+            @RequestParam String district,
+            @RequestParam String state,
+            @RequestParam(value = "profileImage", required = false) MultipartFile profileImage) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            String loggedInEmail = getLoggedInUserEmail();
+            if (!loggedInEmail.equalsIgnoreCase(useremail)) {
+                response.put("status", "error");
+                response.put("message", "unauthorized");
+                return ResponseEntity.status(403).body(response);
+            }
+            RiderProfile riderProfile = new RiderProfile();
+            riderProfile.setUserName(userName);
+            riderProfile.setPhoneNo(phone_no);
+            riderProfile.setUserEmail(useremail);
+            riderProfile.setStreet(street);
+            riderProfile.setCity(city);
+            riderProfile.setDistrict(district);
+            riderProfile.setState(state);
+            riderService.updateProfile(useremail, riderProfile, profileImage);
+            response.put("status", "success");
+            response.put("message", "Profile saved successfully with image!");
+            response.put("email", useremail);
+            return ResponseEntity.ok(response);
+        } catch (IOException e) {
+            e.printStackTrace();
+            response.put("status", "error");
+            response.put("message", "uploadFailed");
+            return ResponseEntity.status(500).body(response);
+        }
+    }
+
+    @Operation(summary = "Sign-in mein jo data fill hua woh fetch karo")
+    @GetMapping("/riderGetUserData")
+    public ResponseEntity<?> getUserData(@RequestParam(required = false) String email) {
+        try {
+            String loggedInEmail = getLoggedInUserEmail();
+            String targetEmail = (email != null && !email.trim().isEmpty()) ? email : loggedInEmail;
+            if (!loggedInEmail.equalsIgnoreCase(targetEmail)) {
+                return ResponseEntity.status(403)
+                        .body(Map.of("success", false, "message", "Access denied: Not authorized to view this data"));
+            }
+            Optional<RiderEntity> rider = riderRepository.findByUseremail(targetEmail);
+            if (rider.isPresent()) {
+                RiderEntity riderData = rider.get();
+                return ResponseEntity.ok(riderData);
+            } else {
+                return ResponseEntity.status(404).body("Rider not found");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error fetching rider data");
+        }
+    }
+
+    @Operation(summary = "Rider ka profile data fetch karo")
+    @GetMapping("/riderGetProfile")
+    public ResponseEntity<?> getProfile(@RequestParam(required = false) String email) {
+        try {
+            String loggedInEmail = getLoggedInUserEmail();
+            String targetEmail = (email != null && !email.trim().isEmpty()) ? email : loggedInEmail;
+            if (!loggedInEmail.equalsIgnoreCase(targetEmail)) {
+                return ResponseEntity.status(403).body(
+                        Map.of("success", false, "message", "Access denied: Not authorized to view this profile"));
+            }
+            RiderProfile profile = riderService.getProfileByEmail(targetEmail);
+            if (profile != null) {
+                return ResponseEntity.ok(profile);
+            } else {
+                return ResponseEntity.status(404).body("Profile not found");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error fetching profile");
+        }
+    }
+
+    @Operation(summary = "Forget Password Page Info")
+    @GetMapping("/riderForgetPassword")
+    public ResponseEntity<Map<String, Object>> showForgetPasswordPage(@RequestParam(required = false) String error) {
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("status", "success");
+        if (error != null) resp.put("error", error);
+        resp.put("message", "Rider forget password endpoint");
+        return ResponseEntity.ok(resp);
+    }
+
+    @Operation(summary = "Forget Password - Send OTP or Verify OTP")
+    @PostMapping("/riderForgetPassword")
+    public ResponseEntity<Map<String, Object>> sendForgetOtp(
+            @RequestParam String email,
+            @RequestParam(required = false) String otp) {
+        Map<String, Object> response = new HashMap<>();
+
+        // If OTP parameter is provided, verify it
+        if (otp != null && !otp.trim().isEmpty()) {
+            String savedOtp = storeOTP.get(email);
+            if (savedOtp != null && savedOtp.equals(otp.trim())) {
+                storeOTP.remove(email);
+                response.put("status", "success");
+                response.put("message", "OTP verified successfully");
+                response.put("email", email);
+                return ResponseEntity.ok(response);
+            } else {
+                response.put("status", "error");
+                response.put("message", "invalidOtp");
+                return ResponseEntity.badRequest().body(response);
+            }
+        }
+
+        // If OTP is NOT provided, generate and send OTP
+        boolean riderExists = riderService.forgetpassword(email);
+        if (riderExists) {
+            String generatedOtp = String.valueOf(100000 + new Random().nextInt(900000));
+            storeOTP.put(email, generatedOtp);
+            sendOtpEmail(email, generatedOtp, "Forget Password OTP - Project");
+            response.put("status", "success");
+            response.put("message", "OTP sent for password reset");
+            response.put("email", email);
+            response.put("otp", generatedOtp);
+            return ResponseEntity.ok(response);
+        }
+        response.put("status", "error");
+        response.put("message", "emailNotFound");
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    @Operation(summary = "Forget Password OTP page Info")
+    @GetMapping("/riderVerifyForgetOtp")
+    public ResponseEntity<Map<String, Object>> showVerifyForgetOtpPage(
+            @RequestParam String email,
+            @RequestParam(required = false) String error) {
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("status", "success");
+        resp.put("email", email);
+        String savedOtp = storeOTP.get(email);
+        if (savedOtp != null) resp.put("otp", savedOtp);
+        if (error != null) resp.put("error", error);
+        resp.put("message", "Rider verify forget password OTP endpoint");
+        return ResponseEntity.ok(resp);
+    }
+
+    @Operation(summary = "Forget Password OTP verify karo")
+    @PostMapping("/riderVerifyForgetOtp")
+    public ResponseEntity<Map<String, Object>> verifyForgetOtp(@RequestParam String otp, @RequestParam String email) {
+        Map<String, Object> response = new HashMap<>();
+        String savedOtp = storeOTP.get(email);
+        if (savedOtp != null && savedOtp.equals(otp)) {
+            storeOTP.remove(email);
+            response.put("status", "success");
+            response.put("message", "OTP verified successfully");
+            response.put("email", email);
+            return ResponseEntity.ok(response);
+        }
+        response.put("status", "error");
+        response.put("message", "invalidOtp");
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    @Operation(summary = "Reset Password page Info")
+    @GetMapping("/riderResetPassword")
+    public ResponseEntity<Map<String, Object>> showResetPasswordPage(
+            @RequestParam String email,
+            @RequestParam(required = false) String error) {
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("status", "success");
+        resp.put("email", email);
+        if (error != null) resp.put("error", error);
+        resp.put("message", "Rider reset password endpoint");
+        return ResponseEntity.ok(resp);
+    }
+
+    @Operation(summary = "Naya password save karo")
+    @PostMapping("/riderResetPassword")
+    public ResponseEntity<Map<String, Object>> resetPassword(
+            @RequestParam String email,
+            @RequestParam String password,
+            @RequestParam String confirmPassword,
+            HttpServletResponse response) {
+        Map<String, Object> resp = new HashMap<>();
+        if (password == null || password.isEmpty() || confirmPassword == null || confirmPassword.isEmpty()) {
+            resp.put("status", "error");
+            resp.put("message", "emptyFields");
+            return ResponseEntity.badRequest().body(resp);
+        }
+        if (!password.equals(confirmPassword)) {
+            resp.put("status", "error");
+            resp.put("message", "passwordMismatch");
+            return ResponseEntity.badRequest().body(resp);
+        }
+        RiderEntity updatedRider = riderService.updatePassword(email, password, confirmPassword);
+        if (updatedRider != null) {
+            resp.put("status", "success");
+            resp.put("message", "Password reset successfully");
+            resp.put("email", email);
+            return ResponseEntity.ok(resp);
+        }
+        resp.put("status", "error");
+        resp.put("message", "updateFailed");
+        return ResponseEntity.badRequest().body(resp);
+    }
+
+    private void sendOtpEmail(String toEmail, String otp, String subject) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(toEmail);
+        message.setSubject(subject);
+        message.setText("Namaste!\n\nYour OTP is: " + otp + "\n\nDo not share this with anyone.\n\nProject Team");
+        emailSender.send(message);
+    }
+
+    private String getLoggedInUserEmail() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() ||
+                auth instanceof AnonymousAuthenticationToken) {
+            throw new org.springframework.security.access.AccessDeniedException("Not authenticated");
+        }
+        return auth.getName();
+    }
+}

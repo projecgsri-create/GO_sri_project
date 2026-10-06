@@ -1,0 +1,30 @@
+services:
+  # ==========================================
+  # Web Service Definition for Spring Boot App
+  # ==========================================
+  - type: web
+    name: gosri-backend
+    env: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    rootDir: project_fixed
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "7890"
+      - key: SPRING_DATA_MONGODB_URI
+        sync: false # Set securely in Render Dashboard (Environment tab)
+      - key: JWT_SECRET
+        generateValue: true # Render auto-generates a secure 256-bit secret token!
+      - key: ADMIN_USERNAME
+        value: "admin"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MAIL_USERNAME
+        value: "pkumarsaini178@gmail.com"
+      - key: MAIL_PASSWORD
+        sync: false
+
+
+

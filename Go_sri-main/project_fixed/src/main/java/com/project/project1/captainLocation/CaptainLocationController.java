@@ -1,0 +1,118 @@
+package com.project.project1.captainLocation;
+
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.handler.annotation.MessageMapping;
+import org.springframework.messaging.handler.annotation.Payload;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.*;
+
+import com.project.project1.BookRideSendNotification.BookRideService;
+
+@Controller
+public class CaptainLocationController {
+
+    @Autowired private CaptainLocationService captainLocationService;
+    @Autowired private RideMatchingAlgorithmService rideMatchingAlgorithmService;
+    @Autowired private BookRideService bookRideService;
+
+    @MessageMapping("/captain/location")
+    public void receiveCaptainLocationWS(@Payload Map<String, Object> payload,
+            java.security.Principal principal) {
+        try {
+            double lat = Double.parseDouble(payload.get("lat").toString());
+            double lng = Double.parseDouble(payload.get("lng").toString());
+            String status = payload.get("status") != null ? payload.get("status").toString() : "ONLINE";
+
+            String email = null;
+            if (principal != null) {
+                email = principal.getName();
+            }
+            if (email == null) {
+                System.err.println("[WS-Captain] No authenticated user found in WebSocket session");
+                return;
+            }
+            captainLocationService.updateLocationFast(lat, lng, status, email);
+        } catch (Exception e) {
+            System.err.println("[WS-Captain] Location update error: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/api/captain/location")
+    public ResponseEntity<?> updateCaptainLocation(
+            @RequestParam double lat, @RequestParam double lng,
+            @RequestParam(required = false, defaultValue = "ONLINE") String status) {
+        try {
+            String email = bookRideService.getLoggedInUserEmail();
+            Map<String, Object> result = captainLocationService.updateLocationFast(lat, lng, status, email);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/api/captains/nearby")
+    public ResponseEntity<?> getNearbyCaptains(
+            @RequestParam double lat, @RequestParam double lng,
+            @RequestParam(defaultValue = "2") double radiusKm,
+            @RequestParam(required = false) String rideType) {
+        try {
+            Map<String, Object> result = captainLocationService.getOnlineCaptainsWithMeta(lat, lng, radiusKm, rideType);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/bookRide/broadcast")
+    public ResponseEntity<?> broadcastRideRequest(
+            @RequestParam String pick_up, @RequestParam String Drop_area,
+            @RequestParam String distance, @RequestParam String offer,
+            @RequestParam(required = false, defaultValue = "bike") String rideType,
+            @RequestParam(required = false) Double pickupLat,
+            @RequestParam(required = false) Double pickupLng,
+            @RequestParam(required = false) Double dropLat,
+            @RequestParam(required = false) Double dropLng) {
+        try {
+            String riderEmail = bookRideService.getLoggedInUserEmail();
+            Map<String, Object> result = captainLocationService.broadcastRideRequest(
+                    pick_up, Drop_area, distance, offer, rideType,
+                    pickupLat, pickupLng, dropLat, dropLng, riderEmail);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/api/captain/offline")
+    public ResponseEntity<?> setCaptainOffline() {
+        try {
+            String email = bookRideService.getLoggedInUserEmail();
+            Map<String, Object> result = captainLocationService.setCaptainOffline(email);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/api/captains/match")
+    public ResponseEntity<?> matchCaptains(
+            @RequestParam double lat, @RequestParam double lng,
+            @RequestParam(defaultValue = "5") double radiusKm,
+            @RequestParam(defaultValue = "10") int maxResults,
+            @RequestParam(defaultValue = "bike") String rideType) {
+        try {
+            Map<String, Object> result = rideMatchingAlgorithmService.findBestCaptains(
+                    lat, lng, radiusKm, maxResults, rideType);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+}
