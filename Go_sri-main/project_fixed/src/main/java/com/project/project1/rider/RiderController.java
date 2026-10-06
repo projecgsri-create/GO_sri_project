@@ -186,36 +186,43 @@ public class RiderController {
             return ResponseEntity.badRequest().body(resp);
         }
 
-        if (tempRiders.containsKey(email)) {
-            RiderEntity tempRider = tempRiders.get(email);
-            riderRepository.save(tempRider);
+        try {
+            if (tempRiders.containsKey(email)) {
+                RiderEntity tempRider = tempRiders.get(email);
+                riderRepository.save(tempRider);
+            }
+
+            RiderEntity updatedRider = riderService.updatePassword(email, password, confirmPassword);
+            if (updatedRider != null) {
+                tempRiders.remove(email);
+                String token = jwtUtil.generateToken(email, "ROLE_RIDER");
+                Cookie jwtCookie = new Cookie("jwt", token);
+                jwtCookie.setHttpOnly(true);
+                jwtCookie.setPath("/");
+                jwtCookie.setMaxAge(86400);
+                response.addCookie(jwtCookie);
+
+                Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
+                expiryCookie.setHttpOnly(false);
+                expiryCookie.setPath("/");
+                expiryCookie.setMaxAge(86400);
+                response.addCookie(expiryCookie);
+
+                resp.put("status", "success");
+                resp.put("message", "Password set successfully");
+                resp.put("token", token);
+                resp.put("email", email);
+                return ResponseEntity.ok(resp);
+            }
+            resp.put("status", "error");
+            resp.put("message", "riderNotFound");
+            return ResponseEntity.badRequest().body(resp);
+        } catch (Exception e) {
+            e.printStackTrace();
+            resp.put("status", "error");
+            resp.put("message", e.getMessage() != null ? e.getMessage() : "Internal server error");
+            return ResponseEntity.status(500).body(resp);
         }
-
-        RiderEntity updatedRider = riderService.updatePassword(email, password, confirmPassword);
-        if (updatedRider != null) {
-            tempRiders.remove(email);
-            String token = jwtUtil.generateToken(email, "ROLE_RIDER");
-            Cookie jwtCookie = new Cookie("jwt", token);
-            jwtCookie.setHttpOnly(true);
-            jwtCookie.setPath("/");
-            jwtCookie.setMaxAge(86400);
-            response.addCookie(jwtCookie);
-
-            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
-            expiryCookie.setHttpOnly(false);
-            expiryCookie.setPath("/");
-            expiryCookie.setMaxAge(86400);
-            response.addCookie(expiryCookie);
-
-            resp.put("status", "success");
-            resp.put("message", "Password set successfully");
-            resp.put("token", token);
-            resp.put("email", email);
-            return ResponseEntity.ok(resp);
-        }
-        resp.put("status", "error");
-        resp.put("message", "riderNotFound");
-        return ResponseEntity.badRequest().body(resp);
     }
 
     @Operation(summary = "Login Page Info")

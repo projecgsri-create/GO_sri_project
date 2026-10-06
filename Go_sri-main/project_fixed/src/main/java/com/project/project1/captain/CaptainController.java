@@ -177,31 +177,38 @@ public class CaptainController {
             return ResponseEntity.badRequest().body(resp);
         }
 
-        if (tempCaptains.containsKey(email)) {
-            Captain tempCaptain = tempCaptains.get(email);
-            captainRepository.save(tempCaptain);
+        try {
+            if (tempCaptains.containsKey(email)) {
+                Captain tempCaptain = tempCaptains.get(email);
+                captainRepository.save(tempCaptain);
+            }
+
+            captainService.updateCaptainPassword(email, password, conformpassword);
+            tempCaptains.remove(email);
+            String token = jwtUtil.generateToken(email, "ROLE_CAPTAIN");
+            Cookie jwtCookie = new Cookie("jwt", token);
+            jwtCookie.setHttpOnly(true);
+            jwtCookie.setPath("/");
+            jwtCookie.setMaxAge(86400);
+            response.addCookie(jwtCookie);
+
+            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
+            expiryCookie.setHttpOnly(false);
+            expiryCookie.setPath("/");
+            expiryCookie.setMaxAge(86400);
+            response.addCookie(expiryCookie);
+
+            resp.put("status", "success");
+            resp.put("message", "Password set successfully");
+            resp.put("token", token);
+            resp.put("email", email);
+            return ResponseEntity.ok(resp);
+        } catch (Exception e) {
+            e.printStackTrace();
+            resp.put("status", "error");
+            resp.put("message", e.getMessage() != null ? e.getMessage() : "Internal server error");
+            return ResponseEntity.status(500).body(resp);
         }
-
-        captainService.updateCaptainPassword(email, password, conformpassword);
-        tempCaptains.remove(email);
-        String token = jwtUtil.generateToken(email, "ROLE_CAPTAIN");
-        Cookie jwtCookie = new Cookie("jwt", token);
-        jwtCookie.setHttpOnly(true);
-        jwtCookie.setPath("/");
-        jwtCookie.setMaxAge(86400);
-        response.addCookie(jwtCookie);
-
-        Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
-        expiryCookie.setHttpOnly(false);
-        expiryCookie.setPath("/");
-        expiryCookie.setMaxAge(86400);
-        response.addCookie(expiryCookie);
-
-        resp.put("status", "success");
-        resp.put("message", "Password set successfully");
-        resp.put("token", token);
-        resp.put("email", email);
-        return ResponseEntity.ok(resp);
     }
 
     @Operation(summary = "Show Captain Profile Page Info")
