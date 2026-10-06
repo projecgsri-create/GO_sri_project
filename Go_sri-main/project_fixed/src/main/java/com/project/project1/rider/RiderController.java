@@ -97,7 +97,7 @@ public class RiderController {
         } catch (Exception e) {
             e.printStackTrace();
             response.put("status", "error");
-            response.put("message", "fill_all_fields");
+            response.put("message", e.getMessage() != null ? e.getMessage() : "Registration failed");
             return ResponseEntity.badRequest().body(response);
         }
     }
@@ -504,6 +504,7 @@ public class RiderController {
 
     private void sendOtpEmail(String toEmail, String otp, String subject) {
         SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom("pkumarsaini178@gmail.com");
         message.setTo(toEmail);
         message.setSubject(subject);
         message.setText("Namaste!\n\nYour OTP is: " + otp + "\n\nDo not share this with anyone.\n\nProject Team");

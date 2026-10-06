@@ -22,6 +22,6 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: MAIL_USERNAME
-        value: "pkumarsaini178@gmail.com"
+        value: "apikey"
       - key: MAIL_PASSWORD
-        sync: false
+        value: "SG.roMEoSesR4CGobXMhLZW2g.MSMGz71JYEG6Aghdh-l9cAMG6Jl2bOuo74MgmR5R4XE"

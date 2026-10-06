@@ -89,6 +89,7 @@ public class CaptainController {
             tempCaptains.put(useremail, u);
             String otp = generateOtp();
             storeOTP.put(useremail, otp);
+            message.setFrom("pkumarsaini178@gmail.com");
             message.setTo(useremail);
             message.setSubject("OTP Verification - Project");
             message.setText("Your OTP is: " + otp);
@@ -103,7 +104,7 @@ public class CaptainController {
         } catch (Exception e) {
             e.printStackTrace();
             response.put("status", "error");
-            response.put("message", "fill_all_fields");
+            response.put("message", e.getMessage() != null ? e.getMessage() : "Registration failed");
             return ResponseEntity.badRequest().body(response);
         }
     }
@@ -150,6 +151,7 @@ public class CaptainController {
             String otp = generateOtp();
             storeOTP.put(email, otp);
             SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom("pkumarsaini178@gmail.com");
             message.setTo(email);
             message.setSubject("Resend OTP - Project");
             message.setText("Your OTP is: " + otp);
@@ -415,6 +417,7 @@ public class CaptainController {
             String generatedOtp = String.valueOf(100000 + new Random().nextInt(900000));
             storeOTP.put(email, generatedOtp);
             SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom("pkumarsaini178@gmail.com");
             message.setTo(email);
             message.setSubject("OTP for Password Reset - Project");
             message.setText("Your OTP for password reset is: " + generatedOtp);
