@@ -19,7 +19,7 @@ public class EmailService {
     @Value("${sendgrid.api.key:${MAIL_PASSWORD:SG.roMEoSesR4CGobXMhLZW2g.MSMGz71JYEG6Aghdh-l9cAMG6Jl2bOuo74MgmR5R4XE}}")
     private String apiKey;
 
-    @Value("${sendgrid.from.email:${spring.mail.properties.mail.smtp.from:pkumarsaini178@gmail.com}}")
+    @Value("${sendgrid.from.email:${spring.mail.properties.mail.smtp.from:java71932@gmail.com}}")
     private String fromEmail;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
