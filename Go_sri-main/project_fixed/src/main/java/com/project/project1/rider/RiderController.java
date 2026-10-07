@@ -45,52 +45,103 @@ public class RiderController {
         return ResponseEntity.ok(Map.of("status", "success", "message", "GoSri REST API Backend is running"));
     }
 
-    @Operation(summary = "Rider Sign-in Form Info")
+    @Operation(summary = "Rider Sign-up Form Info")
     @GetMapping("/riderSignInForm")
     public ResponseEntity<Map<String, Object>> riderSignInForm() {
         return ResponseEntity.ok(Map.of("status", "success", "message", "Rider registration endpoint"));
     }
 
-    @Operation(summary = "Rider Register karo aur OTP bhejo")
+    @Operation(summary = "1..... send OTP why Email ")
+    @PostMapping("/rider/sendOtp")
+    public ResponseEntity<Map<String, Object>> sendOtp(@RequestParam String email) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            String otp = String.valueOf(1000 + new Random().nextInt(9000));
+            storeOTP.put(email, otp);
+            sendOtpEmail(email, otp, "OTP Verification - Project1");
+            response.put("status", "success");
+            response.put("message", "OTP sent successfully");
+            response.put("email", email);
+            response.put("otp", otp);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.put("status", "error");
+            response.put("message", "failed");
+            return ResponseEntity.status(500).body(response);
+        }
+    }
+    @Operation (summary="2.... Very the OTP " )
+    @PostMapping("/rider/verifyOtp")
+    public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@RequestParam String email, @RequestParam String otp) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            String storedOtp = storeOTP.get(email);
+            if (storedOtp == null) {
+                response.put("status", "error");
+                response.put("message", "OTP has expired or not found");
+                return ResponseEntity.badRequest().body(response);
+            }
+            if (!storedOtp.equals(otp)) {
+                response.put("status", "error");
+                response.put("message", "Invalid OTP");
+                return ResponseEntity.badRequest().body(response);
+            }
+            storeOTP.remove(email);
+            response.put("status", "success");
+            response.put("message", "OTP verified successfully");
+            response.put("email", email);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            e.printStackTrace();
+            response.put("status", "error");
+            response.put("message", "failed");
+            return ResponseEntity.status(500).body(response);
+        }
+    }   
+
+    @Operation(summary = "3..... Rider Register karo aur OTP bhejo")
     @PostMapping("/riderSignInForm")
     public ResponseEntity<Map<String, Object>> savedata(
-            @RequestParam String userName,
+            @RequestParam String fullName,
             @RequestParam String useremail,
-            @RequestParam String phone_no,
-            @RequestParam String gender) {
+            @RequestParam String password,
+            @RequestParam String conforme_password) {
         Map<String, Object> response = new HashMap<>();
         try {
             RiderEntity u = new RiderEntity();
             Optional<RiderEntity> check = riderRepository.findByUseremail(useremail);
-            u.setUserName(userName);
+            u.setUserName(fullName);
             u.setUseremail(useremail);
-            u.setPhone_no(phone_no);
-            u.setGender(gender);
+            u.setPassword(password);
+            u.setConformpassword(conforme_password);
 
-            if (check.isPresent()) {
-                if (riderService.isEmailWithPasswordSet(useremail)) {
+           if (check.isPresent()) {
+                /*  if (riderService.isEmailWithPasswordSet(useremail)) {
                     response.put("status", "error");
                     response.put("message", "accountExists");
                     return ResponseEntity.badRequest().body(response);
-                }
-                String otp = String.valueOf(1000 + new Random().nextInt(9000));
-                storeOTP.put(useremail, otp);
-                tempRiders.put(useremail, u);
-                sendOtpEmail(useremail, otp, "OTP Verification - Project");
+                }*/
+               // String otp = String.valueOf(1000 + new Random().nextInt(9000));
+               // storeOTP.put(useremail, otp);
+               // tempRiders.put(useremail, u);
+               // sendOtpEmail(useremail, otp, "OTP Verification - Project");
                 response.put("status", "success");
-                response.put("message", "OTP sent");
+                response.put("message", "Sing_up");
                 response.put("email", useremail);
-                response.put("otp", otp);
+                riderRepository.save(u);
+                //response.put("otp", otp);
                 return ResponseEntity.ok(response);
             } else {
-                tempRiders.put(useremail, u);
-                String otp = String.valueOf(1000 + new Random().nextInt(9000));
-                storeOTP.put(useremail, otp);
-                sendOtpEmail(useremail, otp, "OTP Verification - Project");
+               // tempRiders.put(useremail, u);
+               //// String otp = String.valueOf(1000 + new Random().nextInt(9000));
+               // storeOTP.put(useremail, otp);
+               // sendOtpEmail(useremail, otp, "OTP Verification - Project");
                 response.put("status", "success");
-                response.put("message", "OTP sent");
+                response.put("message", "save data succesfull");
                 response.put("email", useremail);
-                response.put("otp", otp);
+                riderRepository.save(u);
+               // response.put("otp", otp);
                 return ResponseEntity.ok(response);
             }
         } catch (Exception e) {
@@ -225,7 +276,7 @@ public class RiderController {
         }
     }
 
-    @Operation(summary = "Login Page Info")
+    @Operation(summary = "4......Login Page Info")
     @GetMapping("/riderLogin")
     public ResponseEntity<Map<String, Object>> showLoginPage(
             @RequestParam(required = false) String error,
@@ -238,7 +289,7 @@ public class RiderController {
         return ResponseEntity.ok(resp);
     }
 
-    @Operation(summary = "Login karo")
+    @Operation(summary = "4.1........Login karo")
     @PostMapping("/riderLogin")
     public ResponseEntity<Map<String, Object>> loginRider(
             @RequestParam String email,

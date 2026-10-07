@@ -27,7 +27,22 @@ import com.project.project1.Captaineverify_onSecond_app.CaptoineVerifyEntity;
 import com.project.project1.captain.Captain;
 import com.project.project1.captain.CaptainRepository;
 
+// ── Swagger / OpenAPI imports ──────────────────────────────────────────────
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+
+// ── NOTE: @Controller rakha hai taaki HTML (Thymeleaf) views bhi kaam karein.
+//         JSON wale REST endpoints @ResponseBody ke saath clearly mark hain.
+//         Swagger ke liye JSON endpoints @Operation se annotate hain;
+//         HTML-returning methods @Hidden se hide hain.
+// ──────────────────────────────────────────────────────────────────────────
 @Controller
+@Tag(name = "Document APIs", description = "Document upload, verification, status aur admin management ke endpoints")
 public class DoucmentController {
 
     @Autowired
@@ -87,15 +102,14 @@ public class DoucmentController {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     }
 
-    // ── Upload form dikhao ─────────────────────────────────────
-
     // ═══════════════════════════════════════════════════════════
-    // /uploads/metadata
+    // /uploads/metadata  (HTML page — Swagger mein hide)
     //
     // ADMIN → sabke documents dikhao + Verify/Reject button
-    // USER → sirf apna ek document dikhao (JWT se email nikalo)
+    // USER  → sirf apna ek document dikhao (JWT se email nikalo)
     // NO LOGIN → login page pe bhejo
     // ═══════════════════════════════════════════════════════════
+    @Hidden
     @GetMapping("/uploads/metadata")
     public String viewMetadata(HttpServletRequest request, Model model) {
 
@@ -133,9 +147,24 @@ public class DoucmentController {
     }
 
     // ── File serve karo (email + type) ───────────────────────
+    @Operation(
+        summary = "Document file serve karo",
+        description = "Captain ka specific document file (idproof, rc, insurance, pollution, photo1-4) return karta hai. " +
+                      "Rider/Captain apna khud ka document dekh sakta hai; Admin sabka dekh sakta hai.",
+        security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "File successfully return hui"),
+        @ApiResponse(responseCode = "403", description = "Access Denied — sirf apna document dekh sakte ho"),
+        @ApiResponse(responseCode = "404", description = "Document nahi mila")
+    })
     @GetMapping("/document/file")
+    @ResponseBody
     public ResponseEntity<?> serveFileByEmail(
+            @Parameter(description = "Captain ka email", required = true, example = "captain@example.com")
             @RequestParam("email") String email,
+            @Parameter(description = "Document type: idproof | rc | insurance | pollution | photo1 | photo2 | photo3 | photo4",
+                       required = true, example = "idproof")
             @RequestParam("type") String type) {
         String loggedInEmail = getLoggedInUserEmail();
         if (loggedInEmail == null || (!loggedInEmail.equalsIgnoreCase(email.trim()) && !isAdmin())) {
@@ -147,7 +176,8 @@ public class DoucmentController {
         return buildFileResponse(opt.get(), type);
     }
 
-    // ── Document detail page (Admin/Captain view) ─────────────
+    // ── Document detail page (Admin/Captain view) — HTML page ─────────────
+    @Hidden
     @GetMapping("/document/view")
     public String viewDocuments(@RequestParam("email") String email, Model model) {
         String loggedInEmail = getLoggedInUserEmail();
@@ -167,11 +197,25 @@ public class DoucmentController {
     }
 
     // ── ADMIN: Verify ya Reject ───────────────────────────────
+    @Operation(
+        summary = "🔐 [ADMIN] Document Verify ya Reject karo",
+        description = "Sirf Admin access kar sakta hai. Captain ka document APPROVED ya REJECTED karta hai. " +
+                      "Captain_verify collection aur captain_locations bhi sync hote hain. " +
+                      "Admin session (formLogin) se authenticate hona zaroori hai.",
+        security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Document successfully verify/reject hua — document-view page return hota hai"),
+        @ApiResponse(responseCode = "403", description = "Access Denied — sirf ADMIN kar sakta hai")
+    })
     @PostMapping("/document/verify")
     @PreAuthorize("hasRole('ADMIN')")
     public String verifyDocument(
+            @Parameter(description = "Captain ka email jiska document verify karna hai", required = true)
             @RequestParam("email") String email,
+            @Parameter(description = "Status: APPROVED ya REJECTED", required = true, example = "APPROVED")
             @RequestParam("status") String status,
+            @Parameter(description = "Optional remark/reason for rejection", example = "Documents unclear")
             @RequestParam(value = "remark", defaultValue = "") String remark,
             Model model) {
 
@@ -218,7 +262,8 @@ public class DoucmentController {
         return "document-view";
     }
 
-    // ── User: apna status check karo ─────────────────────────
+    // ── User: apna status check karo — HTML page ─────────────
+    @Hidden
     @GetMapping("/document/status")
     public String checkStatus(@RequestParam("email") String email, HttpServletRequest request, Model model) {
         String loggedInEmail = getLoggedInUserEmail(request);
@@ -237,6 +282,15 @@ public class DoucmentController {
     }
 
     // ── JSON API — approved documents ────────────────────────
+    @Operation(
+        summary = "Approved documents ki list lo",
+        description = "Sabhi approved captains ke documents return karta hai. CAPTAIN ya ADMIN access kar sakta hai.",
+        security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Approved documents ki list"),
+        @ApiResponse(responseCode = "401", description = "Unauthorized — JWT token chahiye")
+    })
     @GetMapping("/document/approved")
     @ResponseBody
     public List<DoucmentUpload> getApprovedDocuments() {
@@ -244,6 +298,17 @@ public class DoucmentController {
     }
 
     // ── Metadata JSON (Admin only) ───────────────────────────
+    @Operation(
+        summary = "🔐 [ADMIN] Sabhi documents ka metadata JSON mein lo",
+        description = "Sirf Admin access kar sakta hai. Sabhi uploaded documents ki list return karta hai " +
+                      "including verification status, captain name, upload time etc. " +
+                      "Admin session se authenticate hona zaroori hai.",
+        security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Sabhi documents ka metadata JSON list"),
+        @ApiResponse(responseCode = "403", description = "Access Denied — sirf ADMIN dekh sakta hai")
+    })
     @GetMapping("/uploads/metadata/json")
     @ResponseBody
     @PreAuthorize("hasRole('ADMIN')")
@@ -278,9 +343,21 @@ public class DoucmentController {
     }
 
     // ── Captain Check: get status of documents ───────────────────────
+    @Operation(
+        summary = "Captain ka document verification status check karo",
+        description = "Captain ka document verification status return karta hai. " +
+                      "Query param mein email do, ya JWT token se auto-detect hoga. " +
+                      "Response: uploaded (boolean), status (NONE/PENDING/APPROVED/REJECTED), message.",
+        security = @SecurityRequirement(name = "Bearer Authentication")
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Document status successfully mila"),
+        @ApiResponse(responseCode = "401", description = "Unauthorized — email ya JWT token chahiye")
+    })
     @GetMapping("/api/captain/document-status")
     @ResponseBody
     public ResponseEntity<?> getCaptainDocumentStatus(
+            @Parameter(description = "Captain ka email (optional — JWT se auto-detect hoga)", example = "captain@example.com")
             @RequestParam(value = "email", required = false) String paramEmail,
             HttpServletRequest request) {
         String email = (paramEmail != null && !paramEmail.isBlank()) ? paramEmail.trim() : getEmailFromRequest(request);
@@ -301,21 +378,36 @@ public class DoucmentController {
                 "message", "Verification status is " + doc.getVerificationStatus()));
     }
 
-    // ── Admin pages ───────────────────────────────────────────
-    // NOTE: @PreAuthorize hata diya — SecurityConfig ka hasRole("ADMIN") rule
-    // handle karta hai
-    // @PreAuthorize + formLogin milke 403 dete the instead of login redirect
+    // ── Admin HTML pages — Swagger mein hide ─────────────────
+    @Hidden
     @GetMapping("/document-verify.html")
     public String documentVerify() {
         return "document-verify";
     }
 
+    @Hidden
     @GetMapping("/admin-login.html")
     public String adminLogin() {
         return "admin-login";
     }
 
     // NOTE: /api/me is defined in BookRideController — returns {email, role}.
+
+    // ── Test endpoint (public) ────────────────────────────────
+    @Operation(
+        summary = "Test: Sabhi documents fetch karo (Public)",
+        description = "Development/testing ke liye — sabhi documents return karta hai bina authentication ke."
+    )
+    @ApiResponse(responseCode = "200", description = "All documents list ya error message")
+    @GetMapping("/api/test/docs")
+    @ResponseBody
+    public ResponseEntity<?> testDocs() {
+        try {
+            return ResponseEntity.ok(documentServies.getAllMetadata());
+        } catch (Exception e) {
+            return ResponseEntity.ok(e.getMessage());
+        }
+    }
 
     // ── Common: Binary → ResponseEntity ──────────────────────
     private ResponseEntity<byte[]> buildFileResponse(DoucmentUpload doc, String type) {
@@ -417,16 +509,6 @@ public class DoucmentController {
                 name = capOpt.get().getUserName();
             }
             doc.setCaptainName(name);
-        }
-    }
-
-    @GetMapping("/api/test/docs")
-    @ResponseBody
-    public ResponseEntity<?> testDocs() {
-        try {
-            return ResponseEntity.ok(documentServies.getAllMetadata());
-        } catch (Exception e) {
-            return ResponseEntity.ok(e.getMessage());
         }
     }
 }
