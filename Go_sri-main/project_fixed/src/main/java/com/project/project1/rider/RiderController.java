@@ -117,15 +117,15 @@ public class RiderController {
             u.setConformpassword(conforme_password);
 
            if (check.isPresent()) {
-                /*  if (riderService.isEmailWithPasswordSet(useremail)) {
+              if (riderService.isEmailWithPasswordSet(useremail)) {
                     response.put("status", "error");
                     response.put("message", "accountExists");
                     return ResponseEntity.badRequest().body(response);
-                }*/
+                }/* 
                // String otp = String.valueOf(1000 + new Random().nextInt(9000));
                // storeOTP.put(useremail, otp);
                // tempRiders.put(useremail, u);
-               // sendOtpEmail(useremail, otp, "OTP Verification - Project");
+               // sendOtpEmail(useremail, otp, "OTP Verification - Project");*/
                 response.put("status", "success");
                 response.put("message", "Sing_up");
                 response.put("email", useremail);
@@ -150,6 +150,51 @@ public class RiderController {
             response.put("message", e.getMessage() != null ? e.getMessage() : "Registration failed");
             return ResponseEntity.badRequest().body(response);
         }
+    }
+     @Operation(summary = "4......Login Page Info")
+    @GetMapping("/riderLogin")
+    public ResponseEntity<Map<String, Object>> showLoginPage(
+            @RequestParam(required = false) String error,
+            @RequestParam(required = false) String success) {
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("status", "success");
+        if (error != null) resp.put("error", error);
+        if (success != null) resp.put("success", success);
+        resp.put("message", "Rider login endpoint");
+        return ResponseEntity.ok(resp);
+    }
+
+    @Operation(summary = "4.1........Login karo")
+    @PostMapping("/riderLogin")
+    public ResponseEntity<Map<String, Object>> loginRider(
+            @RequestParam String email,
+            @RequestParam String password,
+            HttpServletResponse response) {
+        Map<String, Object> resp = new HashMap<>();
+        RiderEntity rider = riderService.loginUser(email, password);
+        if (rider != null) {
+            String token = jwtUtil.generateToken(email, "ROLE_RIDER");
+            Cookie jwtCookie = new Cookie("jwt", token);
+            jwtCookie.setHttpOnly(true);
+            jwtCookie.setPath("/");
+            jwtCookie.setMaxAge(86400);
+            response.addCookie(jwtCookie);
+
+            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
+            expiryCookie.setHttpOnly(false);
+            expiryCookie.setPath("/");
+            expiryCookie.setMaxAge(86400);
+            response.addCookie(expiryCookie);
+            resp.put("redirect","homepage");
+            resp.put("status", "success");
+            resp.put("message", "Login successful");
+            resp.put("token", token);
+            resp.put("email", email);
+            return ResponseEntity.ok(resp);
+        }
+        resp.put("status", "error");
+        resp.put("message", "invalidCredentials");
+        return ResponseEntity.badRequest().body(resp);
     }
 
     @Operation(summary = "Resend Rider OTP")
@@ -276,51 +321,7 @@ public class RiderController {
         }
     }
 
-    @Operation(summary = "4......Login Page Info")
-    @GetMapping("/riderLogin")
-    public ResponseEntity<Map<String, Object>> showLoginPage(
-            @RequestParam(required = false) String error,
-            @RequestParam(required = false) String success) {
-        Map<String, Object> resp = new HashMap<>();
-        resp.put("status", "success");
-        if (error != null) resp.put("error", error);
-        if (success != null) resp.put("success", success);
-        resp.put("message", "Rider login endpoint");
-        return ResponseEntity.ok(resp);
-    }
-
-    @Operation(summary = "4.1........Login karo")
-    @PostMapping("/riderLogin")
-    public ResponseEntity<Map<String, Object>> loginRider(
-            @RequestParam String email,
-            @RequestParam String password,
-            HttpServletResponse response) {
-        Map<String, Object> resp = new HashMap<>();
-        RiderEntity rider = riderService.loginUser(email, password);
-        if (rider != null) {
-            String token = jwtUtil.generateToken(email, "ROLE_RIDER");
-            Cookie jwtCookie = new Cookie("jwt", token);
-            jwtCookie.setHttpOnly(true);
-            jwtCookie.setPath("/");
-            jwtCookie.setMaxAge(86400);
-            response.addCookie(jwtCookie);
-
-            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
-            expiryCookie.setHttpOnly(false);
-            expiryCookie.setPath("/");
-            expiryCookie.setMaxAge(86400);
-            response.addCookie(expiryCookie);
-            resp.put("redirect","homepage");
-            resp.put("status", "success");
-            resp.put("message", "Login successful");
-            resp.put("token", token);
-            resp.put("email", email);
-            return ResponseEntity.ok(resp);
-        }
-        resp.put("status", "error");
-        resp.put("message", "invalidCredentials");
-        return ResponseEntity.badRequest().body(resp);
-    }
+   
 
     @Operation(summary = "Logout karo")
     @GetMapping("/riderLogout")
