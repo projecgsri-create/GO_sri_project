@@ -68,7 +68,6 @@ public class BookRideController {
                 if (riderOpt.isPresent()) {
                     RiderEntity rider = riderOpt.get();
                     userName = rider.getUserName();
-                    mobileNo = rider.getPhone_no();
                     Double walletBalance = rider.getWalletBalance();
                     if (walletBalance == null) walletBalance = 500.0;
                     Double offerAmount;
@@ -225,7 +224,7 @@ public class BookRideController {
             if (riderOpt.isPresent()) {
                 RiderEntity rider = riderOpt.get();
                 riderName = rider.getUserName();
-                riderMobile = rider.getPhone_no();
+            
             }
             String captainName = "";
             String captainMobile = "";

@@ -24,6 +24,6 @@ services:
       - key: MAIL_USERNAME
         value: "apikey"
       - key: MAIL_PASSWORD
-        value: "SG.roMEoSesR4CGobXMhLZW2g.MSMGz71JYEG6Aghdh-l9cAMG6Jl2bOuo74MgmR5R4XE"
+        sync: false # Set your SendGrid API key in Render Dashboard (Environment tab)
       - key: MAIL_FROM
         value: "java71932@gmail.com"

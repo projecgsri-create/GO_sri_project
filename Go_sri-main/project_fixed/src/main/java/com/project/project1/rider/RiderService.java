@@ -57,7 +57,7 @@ public class RiderService {
         if (optionalRider.isPresent()) {
             RiderEntity rider = optionalRider.get();
             rider.setUserName(riderProfile.getUserName());
-            rider.setPhone_no(riderProfile.getPhoneNo());
+            
             riderRepository.save(rider);
         }
 
@@ -83,7 +83,7 @@ public class RiderService {
         if (optionalRider.isPresent()) {
             RiderEntity rider = optionalRider.get();
             rider.setUserName(riderProfile.getUserName());
-            rider.setPhone_no(riderProfile.getPhoneNo());
+            
             riderRepository.save(rider);
         }
 

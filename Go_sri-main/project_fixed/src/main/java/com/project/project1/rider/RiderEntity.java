@@ -11,8 +11,6 @@ public class RiderEntity {
     private String id;
     private String userName;
     private String useremail;
-    private String phone_no;
-    private String gender;
     private String password;
     private String conformpassword;
     private Double walletBalance = 500.0;

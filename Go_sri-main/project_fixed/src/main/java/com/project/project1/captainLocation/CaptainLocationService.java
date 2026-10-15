@@ -409,7 +409,7 @@ public class CaptainLocationService {
             if (riderOpt.isPresent()) {
                 RiderEntity rider = riderOpt.get();
                 userName = rider.getUserName();
-                mobileNo = rider.getPhone_no();
+            
                 Double walletBalance = rider.getWalletBalance();
                 if (walletBalance == null)
                     walletBalance = 500.0;

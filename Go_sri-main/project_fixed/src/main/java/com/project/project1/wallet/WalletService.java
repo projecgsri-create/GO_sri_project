@@ -215,7 +215,6 @@ public class WalletService {
                 RiderEntity u = rider.get();
                 info.put("email", u.getUseremail());
                 info.put("userName", u.getUserName());
-                info.put("phone_no", u.getPhone_no());
                 info.put("balance", u.getWalletBalance() != null ? u.getWalletBalance() : 500.0);
                 info.put("role", "RIDER");
                 return info;
@@ -226,7 +225,7 @@ public class WalletService {
             RiderEntity u = rider.get();
             info.put("email", u.getUseremail());
             info.put("userName", u.getUserName());
-            info.put("phone_no", u.getPhone_no());
+
             info.put("balance", u.getWalletBalance() != null ? u.getWalletBalance() : 500.0);
             info.put("role", "RIDER");
         } else {

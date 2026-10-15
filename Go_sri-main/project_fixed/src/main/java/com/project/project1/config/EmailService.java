@@ -16,7 +16,7 @@ public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
 
-    @Value("${sendgrid.api.key:${MAIL_PASSWORD:SG.roMEoSesR4CGobXMhLZW2g.MSMGz71JYEG6Aghdh-l9cAMG6Jl2bOuo74MgmR5R4XE}}")
+    @Value("${sendgrid.api.key:${MAIL_PASSWORD:}}")
     private String apiKey;
 
     @Value("${sendgrid.from.email:${spring.mail.properties.mail.smtp.from:java71932@gmail.com}}")

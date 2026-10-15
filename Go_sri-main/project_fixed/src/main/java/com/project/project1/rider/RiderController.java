@@ -103,18 +103,13 @@ public class RiderController {
     @Operation(summary = "3..... Rider Register karo aur OTP bhejo")
     @PostMapping("/riderSignInForm")
     public ResponseEntity<Map<String, Object>> savedata(
-            @RequestParam String fullName,
-            @RequestParam String useremail,
-            @RequestParam String password,
-            @RequestParam String conforme_password) {
+            @RequestBody RiderEntity u) {
         Map<String, Object> response = new HashMap<>();
         try {
-            RiderEntity u = new RiderEntity();
+            
+            String useremail = u.getUseremail();
             Optional<RiderEntity> check = riderRepository.findByUseremail(useremail);
-            u.setUserName(fullName);
-            u.setUseremail(useremail);
-            u.setPassword(password);
-            u.setConformpassword(conforme_password);
+            
 
            if (check.isPresent()) {
               if (riderService.isEmailWithPasswordSet(useremail)) {
