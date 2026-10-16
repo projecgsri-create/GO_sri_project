@@ -1,0 +1,19 @@
+# Ignore Environment Variables & Credentials
+.env
+*.env
+project_fixed/.env
+
+# Build outputs
+target/
+*.jar
+*.war
+*.class
+
+# IDE & OS files
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db

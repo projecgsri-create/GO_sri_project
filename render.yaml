@@ -7,7 +7,7 @@ services:
     env: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    rootDir: Go_sri-main/project_fixed
+    rootDir: project_fixed
     plan: free
     healthCheckPath: /
     envVars:
@@ -27,3 +27,6 @@ services:
         sync: false # Set your SendGrid API key in Render Dashboard (Environment tab)
       - key: MAIL_FROM
         value: "java71932@gmail.com"
+
+
+
