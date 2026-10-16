@@ -27,11 +27,21 @@ public class RiderController {
     @Autowired
     RiderService riderService;
 
+    private final PasswordEncrept encode;
+
+    public RiderController(PasswordEnrept encode)
+    {
+        this.encode=encode;
+    }
+
     @Autowired
     JwtUtil jwtUtil;
 
     @Autowired
     RiderRepository riderRepository;
+
+    @Autowired
+
 
     @Autowired
     private com.project.project1.config.EmailService emailService;
@@ -106,13 +116,17 @@ public class RiderController {
             @RequestBody RiderEntity u) {
         Map<String, Object> response = new HashMap<>();
         try {
+          
             
             String useremail = u.getUseremail();
             Optional<RiderEntity> check = riderRepository.findByUseremail(useremail);
             
+              String pssword=u.getPassword();
+            String confrom_pass=u.getConfrompassword();
 
            if (check.isPresent()) {
               if (riderService.isEmailWithPasswordSet(useremail)) {
+               
                     response.put("status", "error");
                     response.put("message", "accountExists");
                     return ResponseEntity.badRequest().body(response);
@@ -121,12 +135,20 @@ public class RiderController {
                // storeOTP.put(useremail, otp);
                // tempRiders.put(useremail, u);
                // sendOtpEmail(useremail, otp, "OTP Verification - Project");*/
+                if(password!=null&&password.equals(confrom_pass)||confrom_pass!=null&&confrom_pass.equals(password)){
                 response.put("status", "success");
                 response.put("message", "Sing_up");
                 response.put("email", useremail);
                 riderRepository.save(u);
+                   return ResponseEntity.ok(response);
                 //response.put("otp", otp);
-                return ResponseEntity.ok(response);
+
+                }
+                else{
+                     response.put("status", "error:- something wrong in the password input filed check password filed");
+                      return ResponseEntity.badRequest().body(response);
+                }
+             
             } else {
                // tempRiders.put(useremail, u);
                //// String otp = String.valueOf(1000 + new Random().nextInt(9000));
