@@ -44,13 +44,8 @@ public class RiderService {
         return null;
     }
 
-    public RiderProfile saveProfile(RiderProfile riderProfile, MultipartFile imageFile) throws IOException {
-        if (imageFile != null && !imageFile.isEmpty()) {
-            String base64Image = convertToBase64(imageFile);
-            riderProfile.setProfileImage(base64Image);
-            riderProfile.setImageType(imageFile.getContentType());
-            riderProfile.setImageSize(imageFile.getSize());
-        }
+    public RiderProfile saveProfile(RiderProfile riderProfile) throws IOException {
+        
 
         // Also update userName and phone_no in RiderEntity
         Optional<RiderEntity> optionalRider = riderRepository.findByUseremail(riderProfile.getUserEmail());
@@ -64,22 +59,19 @@ public class RiderService {
         return riderProfileRepository.save(riderProfile);
     }
 
-    private String convertToBase64(MultipartFile file) throws IOException {
-        byte[] fileBytes = file.getBytes();
-        return Base64.getEncoder().encodeToString(fileBytes);
-    }
+   
 
     public RiderProfile getProfileByEmail(String email) {
         Optional<RiderProfile> profile = riderProfileRepository.findByUserEmail(email);
         return profile.orElse(null);
     }
 
-    public RiderProfile updateProfile(String email, RiderProfile riderProfile, MultipartFile imageFile)
+    public RiderProfile updateProfile(RiderProfile riderProfile)
             throws IOException {
-        Optional<RiderProfile> existingProfile = riderProfileRepository.findByUserEmail(email);
+        Optional<RiderProfile> existingProfile = riderProfileRepository.findByUserEmail(riderProfile.getUserEmail());
 
         // Also update userName and phone_no in RiderEntity
-        Optional<RiderEntity> optionalRider = riderRepository.findByUseremail(email);
+        Optional<RiderEntity> optionalRider = riderRepository.findByUseremail(riderProfile.getUserEmail());
         if (optionalRider.isPresent()) {
             RiderEntity rider = optionalRider.get();
             rider.setUserName(riderProfile.getUserName());
@@ -96,15 +88,10 @@ public class RiderService {
             profile.setCity(riderProfile.getCity());
             profile.setDistrict(riderProfile.getDistrict());
             profile.setState(riderProfile.getState());
-            if (imageFile != null && !imageFile.isEmpty()) {
-                String base64Image = convertToBase64(imageFile);
-                profile.setProfileImage(base64Image);
-                profile.setImageType(imageFile.getContentType());
-                profile.setImageSize(imageFile.getSize());
-            }
+           
             return riderProfileRepository.save(profile);
         } else {
-            return saveProfile(riderProfile, imageFile);
+            return saveProfile(riderProfile);
         }
     }
 

@@ -14,9 +14,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -27,9 +27,9 @@ public class RiderController {
     @Autowired
     RiderService riderService;
 
-    private final PasswordEncrept encode;
+    private final PasswordEncoder encode;
 
-    public RiderController(PasswordEnrept encode) {
+    public RiderController(PasswordEncoder encode) {
         this.encode = encode;
     }
 
@@ -39,7 +39,6 @@ public class RiderController {
     @Autowired
     RiderRepository riderRepository;
 
-    @Autowired
 
     @Autowired
     private com.project.project1.config.EmailService emailService;
@@ -61,15 +60,15 @@ public class RiderController {
 
     @Operation(summary = "1..... send OTP why Email ")
     @PostMapping("/rider/sendOtp")
-    public ResponseEntity<Map<String, Object>> sendOtp(@RequestParam String email) {
+    public ResponseEntity<Map<String, Object>> sendOtp(@RequestBody RiderEntity useremail) {
         Map<String, Object> response = new HashMap<>();
         try {
             String otp = String.valueOf(1000 + new Random().nextInt(9000));
-            storeOTP.put(email, otp);
-            sendOtpEmail(email, otp, "OTP Verification - Project1");
+            storeOTP.put(useremail.getUseremail(), otp);
+            sendOtpEmail(useremail.getUseremail(), otp, "OTP Verification - Project1");
             response.put("status", "success");
             response.put("message", "OTP sent successfully");
-            response.put("email", email);
+            response.put("email", useremail.getUseremail());
             response.put("otp", otp);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
@@ -121,7 +120,7 @@ public class RiderController {
             Optional<RiderEntity> check = riderRepository.findByUseremail(useremail);
 
             String password = u.getPassword();
-            String confrom_pass = u.getConfrompassword();
+            String confrom_pass = u.getConformpassword();
 
             if (check.isPresent()) {
                 if (riderService.isEmailWithPasswordSet(useremail)) {
@@ -187,10 +186,12 @@ public class RiderController {
     @Operation(summary = "4.1........Login karo")
     @PostMapping("/riderLogin")
     public ResponseEntity<Map<String, Object>> loginRider(
-            @RequestParam String email,
-            @RequestParam String password,
+            @RequestBody RiderEntity user_login_deatail,
             HttpServletResponse response) {
+       
         Map<String, Object> resp = new HashMap<>();
+         String email = user_login_deatail.getUseremail();
+        String password = user_login_deatail.getPassword();
         RiderEntity rider = riderService.loginUser(email, password);
         if (rider != null) {
             String token = jwtUtil.generateToken(email, "ROLE_RIDER");
@@ -290,10 +291,11 @@ public class RiderController {
     @Operation(summary = "Password Save karo")
     @PostMapping("/riderSetPassword")
     public ResponseEntity<Map<String, Object>> updatePassword(
-            @RequestParam String email,
-            @RequestParam String password,
-            @RequestParam String confirmPassword,
+           @RequestBody RiderEntity user_set_password,
             HttpServletResponse response) {
+                String email = user_set_password.getUseremail();
+                String password = user_set_password.getPassword();
+                String confirmPassword = user_set_password.getConformpassword();
         Map<String, Object> resp = new HashMap<>();
         if (password == null || password.isEmpty() || confirmPassword == null || confirmPassword.isEmpty()) {
             resp.put("status", "error");
@@ -375,34 +377,27 @@ public class RiderController {
     @Operation(summary = "Profile Save karo with Image")
     @PostMapping("/riderSaveProfile")
     public ResponseEntity<Map<String, Object>> saveProfile(
-            @RequestParam String userName,
-            @RequestParam String phone_no,
-            @RequestParam String useremail,
-            @RequestParam String street,
-            @RequestParam String city,
-            @RequestParam String district,
-            @RequestParam String state,
-            @RequestParam(value = "profileImage", required = false) MultipartFile profileImage) {
+            @RequestBody RiderProfile data) {
         Map<String, Object> response = new HashMap<>();
         try {
             String loggedInEmail = getLoggedInUserEmail();
-            if (!loggedInEmail.equalsIgnoreCase(useremail)) {
+            if (!loggedInEmail.equalsIgnoreCase(data.getUserEmail())) {
                 response.put("status", "error");
                 response.put("message", "unauthorized");
                 return ResponseEntity.status(403).body(response);
             }
             RiderProfile riderProfile = new RiderProfile();
-            riderProfile.setUserName(userName);
-            riderProfile.setPhoneNo(phone_no);
-            riderProfile.setUserEmail(useremail);
-            riderProfile.setStreet(street);
-            riderProfile.setCity(city);
-            riderProfile.setDistrict(district);
-            riderProfile.setState(state);
-            riderService.updateProfile(useremail, riderProfile, profileImage);
+            riderProfile.setUserName(data.getUserName());
+            riderProfile.setPhoneNo(data.getPhoneNo());
+            riderProfile.setUserEmail(data.getUserEmail());
+            riderProfile.setStreet(data.getStreet());
+            riderProfile.setCity(data.getCity());
+            riderProfile.setDistrict(data.getDistrict());
+            riderProfile.setState(data.getState());
+            RiderProfile savedProfile = riderService.updateProfile(riderProfile);
             response.put("status", "success");
-            response.put("message", "Profile saved successfully with image!");
-            response.put("email", useremail);
+            response.put("message", "Profile saved successfully !");
+            response.put("email", data.getUserEmail());
             return ResponseEntity.ok(response);
         } catch (IOException e) {
             e.printStackTrace();

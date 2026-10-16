@@ -7,6 +7,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
 import lombok.Data;
 
 @Data
+
 @Document("BookRide_By_User")
 public class BookRideEntity {
     @Id
