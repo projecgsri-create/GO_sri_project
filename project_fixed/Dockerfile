@@ -1,23 +1,21 @@
-# Stage 1: Build the Spring Boot application
-FROM maven:3.9.6-eclipse-temurin-17 AS build
+# Stage 1: Build
+FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /app
 
-# Copy the pom.xml and source code
+# Pehle sirf pom copy karo (dependencies cache hongi, build tez hoga)
 COPY pom.xml .
+RUN mvn dependency:go-offline -B
+
 COPY src ./src
+RUN mvn clean package -DskipTests -B
 
-# Build the application and skip tests to make deployment faster
-RUN mvn clean package -DskipTests
-
-# Stage 2: Run the Spring Boot application
-FROM eclipse-temurin:17-jre-alpine
+# Stage 2: Run
+FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Copy the generated JAR file from the build stage
 COPY --from=build /app/target/*.jar app.jar
 
-# Expose the port that Spring Boot listens on (Render uses PORT=8080 by default)
 EXPOSE 8080
 
-# Start the application
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Render free plan me RAM kam hoti hai (512 MB), isliye limit lagayi hai
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
