@@ -1,6 +1,11 @@
 package com.project.project1.rider;
 
 import com.project.project1.jwt.JwtUtil;
+import com.project.project1.rider.RiderDTO.RiderLoginDto;
+import com.project.project1.rider.RiderDTO.SendOtpDto;
+import com.project.project1.rider.RiderDTO.LoginOTPverify;
+
+
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -60,7 +65,7 @@ public class RiderController {
 
     @Operation(summary = "1..... send OTP why Email ")
     @PostMapping("/rider/sendOtp")
-    public ResponseEntity<Map<String, Object>> sendOtp(@RequestBody RiderEntity useremail) {
+    public ResponseEntity<Map<String, Object>> sendOtp(@RequestBody SendOtpDto useremail) {
         Map<String, Object> response = new HashMap<>();
         try {
             String otp = String.valueOf(1000 + new Random().nextInt(9000));
@@ -81,25 +86,24 @@ public class RiderController {
 
     @Operation(summary = "2.... Very the OTP ")
     @PostMapping("/rider/verifyOtp")
-    public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@RequestParam String email,
-            @RequestParam String otp) {
+    public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@RequestBody LoginOTPverify loginOTPverify) {
         Map<String, Object> response = new HashMap<>();
         try {
-            String storedOtp = storeOTP.get(email);
+            String storedOtp = storeOTP.get(loginOTPverify.getUseremail());
             if (storedOtp == null) {
                 response.put("status", "error");
                 response.put("message", "OTP has expired or not found");
                 return ResponseEntity.badRequest().body(response);
             }
-            if (!storedOtp.equals(otp)) {
+            if (!storedOtp.equals(loginOTPverify.getOtp())) {
                 response.put("status", "error");
                 response.put("message", "Invalid OTP");
                 return ResponseEntity.badRequest().body(response);
             }
-            storeOTP.remove(email);
+            storeOTP.remove(loginOTPverify.getUseremail());
             response.put("status", "success");
             response.put("message", "OTP verified successfully");
-            response.put("email", email);
+            response.put("email", loginOTPverify.getUseremail());
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             e.printStackTrace();
@@ -186,7 +190,7 @@ public class RiderController {
     @Operation(summary = "4.1........Login karo")
     @PostMapping("/riderLogin")
     public ResponseEntity<Map<String, Object>> loginRider(
-            @RequestBody RiderEntity user_login_deatail,
+            @RequestBody RiderLoginDto user_login_deatail,
             HttpServletResponse response) {
        
         Map<String, Object> resp = new HashMap<>();
