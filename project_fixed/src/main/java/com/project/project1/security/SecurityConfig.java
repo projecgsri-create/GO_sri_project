@@ -170,7 +170,7 @@ public class SecurityConfig {
                                                                 "/riderSetPassword", "/setpassword.html",
                                                                 "/riderForgetPassword", "/forgetpassword.html",
                                                                 "/riderResetPassword", "/resetpassword.html",
-                                                                "/rider/sendOtp",
+                                                                "/rider/sendOtp","/rider/verifyOtp",
                                                                 "/riderVerifyForgetOtp",
                                                                 "/ridersign-in.html",
 
