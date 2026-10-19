@@ -3,6 +3,7 @@ package com.project.project1.rider;
 import com.project.project1.jwt.JwtUtil;
 import com.project.project1.rider.RiderDTO.RiderLoginDto;
 import com.project.project1.rider.RiderDTO.SendOtpDto;
+import com.project.project1.rider.RiderDTO.forgetpasswordModul.SetPasswordDto;
 import com.project.project1.rider.RiderDTO.LoginOTPverify;
 
 
@@ -295,7 +296,7 @@ public class RiderController {
     @Operation(summary = "Password Save karo")
     @PostMapping("/riderSetPassword")
     public ResponseEntity<Map<String, Object>> updatePassword(
-           @RequestBody RiderEntity user_set_password,
+           @RequestBody SetPasswordDto user_set_password,
             HttpServletResponse response) {
                 String email = user_set_password.getUseremail();
                 String password = user_set_password.getPassword();

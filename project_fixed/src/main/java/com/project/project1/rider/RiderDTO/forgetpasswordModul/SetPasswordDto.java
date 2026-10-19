@@ -1,4 +1,4 @@
-package com.project.project1.rider.RiderDTO;
+package com.project.project1.rider.RiderDTO.forgetpasswordModul;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -7,16 +7,15 @@ import lombok.NoArgsConstructor;
 @Data
 public class SetPasswordDto {
     private String useremail;
-    private String email;
+
     private String password;
-    private String conformpassword;
     private String confirmPassword;
 
     public String getUseremail() {
-        return useremail != null && !useremail.isEmpty() ? useremail : email;
+        return useremail != null && !useremail.isEmpty() ? useremail : "Enter the email in the input filed";
     }
 
     public String getConformpassword() {
-        return conformpassword != null && !conformpassword.isEmpty() ? conformpassword : confirmPassword;
+        return confirmPassword != null && !confirmPassword.isEmpty() ? confirmPassword : "Enter the confrom password";
     }
 }

@@ -8,9 +8,8 @@ import lombok.NoArgsConstructor;
 
 public class SendOtpDto {
     private String useremail;
-    private String email;
 
     public String getUseremail() {
-        return useremail != null && !useremail.isEmpty() ? useremail : email;
+        return useremail != null && !useremail.isEmpty() ? useremail : "Enter the email filed";
     }
 }
