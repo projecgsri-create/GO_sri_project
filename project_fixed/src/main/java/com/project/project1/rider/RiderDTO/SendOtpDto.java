@@ -1,15 +1,15 @@
 package com.project.project1.rider.RiderDTO;
 
-import lombok.AllArgsConstructor;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 
 @Data
-
 public class SendOtpDto {
-    private String useremail;
 
-    public String getUseremail() {
-        return useremail != null && !useremail.isEmpty() ? useremail : "Enter the email filed";
-    }
+    @NotBlank(message = "Email is required")
+    @Email(message = "Invalid email format")
+    @JsonAlias({"useremail", "userEmail"})
+    private String useremail;
 }

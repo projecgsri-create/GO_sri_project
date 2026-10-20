@@ -15,6 +15,7 @@ import java.util.Random;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,59 +65,61 @@ public class RiderController {
         return ResponseEntity.ok(Map.of("status", "success", "message", "Rider registration endpoint"));
     }
 
-    @Operation(summary = "1..... send OTP why Email ")
-    @PostMapping("/rider/sendOtp")
-    public ResponseEntity<Map<String, Object>> sendOtp(@RequestBody SendOtpDto useremail) {
-        Map<String, Object> response = new HashMap<>();
-        try {
-            String otp = String.valueOf(1000 + new Random().nextInt(9000));
-            storeOTP.put(useremail.getUseremail(), otp);
-            LoginOTPverify optstore=new LoginOTPverify();
-            optstore.setUseremail(useremail.getUseremail());
-            optstore.setOtp(otp);
-            sendOtpEmail(optstore.getUseremail(), optstore.getOtp(), "OTP Verification - Project1");
-            response.put("status", "success");
-            response.put("message", "OTP sent successfully");
-            response.put("email", useremail.getUseremail());
-            response.put("otp", otp);
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            e.printStackTrace();
-            response.put("status", "error");
-            response.put("message", "failed");
-            return ResponseEntity.status(500).body(response);
-        }
-    }
+   @Operation(summary = "1..... send OTP why Email ")
+@PostMapping("/rider/sendOtp")
+public ResponseEntity<Map<String, Object>> sendOtp(@Valid @RequestBody SendOtpDto dto) {
+    Map<String, Object> response = new HashMap<>();
+    try {
+        String email = dto.getUseremail().trim().toLowerCase();
+        String otp = String.valueOf(1000 + new Random().nextInt(9000));
 
-    @Operation(summary = "2.... Very the OTP ")
-    @PostMapping("/rider/verifyOtp")
-    public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@RequestBody LoginOTPverify loginOTPverify) {
-        Map<String, Object> response = new HashMap<>();
-        try {
-            String storedOtp = storeOTP.get(loginOTPverify.getUseremail());
-            if (storedOtp == null) {
-                response.put("status", "error");
-                response.put("message", "OTP has expired or not found");
-                return ResponseEntity.badRequest().body(response);
-            }
-            if (!storedOtp.equals(loginOTPverify.getOtp())) {
-                response.put("status", "error");
-                response.put("message", "Invalid OTP");
-                return ResponseEntity.badRequest().body(response);
-            }
-            storeOTP.remove(loginOTPverify.getUseremail());
-            response.put("status", "success");
-            response.put("message", "OTP verified successfully");
-            response.put("email", loginOTPverify.getUseremail());
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            e.printStackTrace();
-            response.put("status", "error");
-            response.put("message", "failed");
-            return ResponseEntity.status(500).body(response);
-        }
-    }
+        sendOtpEmail(email, otp, "OTP Verification - Project1");  // pehle mail bhejo
+        storeOTP.put(email, otp);                                  // mail gayi, tabhi OTP store karo
 
+        response.put("status", "success");
+        response.put("message", "OTP sent successfully");
+        response.put("email", email);
+        response.put("otp", otp);   // live ke liye band rakho
+        return ResponseEntity.ok(response);
+    } catch (Exception e) {
+        e.printStackTrace();
+        response.put("status", "error");
+        response.put("message", "failed to send OTP");
+        return ResponseEntity.status(500).body(response);
+    }
+}
+
+@Operation(summary = "2.... Very the OTP ")
+@PostMapping("/rider/verifyOtp")
+public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @RequestBody LoginOTPverify dto) {
+    Map<String, Object> response = new HashMap<>();
+    try {
+        String email = dto.getUseremail().trim().toLowerCase();
+        String storedOtp = storeOTP.get(email);
+
+        if (storedOtp == null) {
+            response.put("status", "error");
+            response.put("message", "OTP has expired or not found");
+            return ResponseEntity.badRequest().body(response);
+        }
+        if (!storedOtp.equals(dto.getOtp())) {
+            response.put("status", "error");
+            response.put("message", "Invalid OTP");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        storeOTP.remove(email);
+        response.put("status", "success");
+        response.put("message", "OTP verified successfully");
+        response.put("email", email);
+        return ResponseEntity.ok(response);
+    } catch (Exception e) {
+        e.printStackTrace();
+        response.put("status", "error");
+        response.put("message", "failed");
+        return ResponseEntity.status(500).body(response);
+    }
+}
     @Operation(summary = "3..... Rider Register karo aur OTP bhejo")
     @PostMapping("/riderSignInForm")
     public ResponseEntity<Map<String, Object>> savedata(
