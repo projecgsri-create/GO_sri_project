@@ -493,7 +493,7 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
             sendOtpEmail(email.getEmail(), generatedOtp, "Forget Password OTP - Project");
             response.put("status", "success");
             response.put("message", "OTP sent for password reset");
-            response.put("email", email);
+            response.put("email", email.getEmail());
             response.put("otp", generatedOtp);
             return ResponseEntity.ok(response);
         }
@@ -504,9 +504,9 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
 
     @Operation(summary="5.1......VERY OTP THAT ARE SEND FORGET THE PASSWORD THAT MEAN HERE BE OTP CHECK KARNA HAI KI OTP SHI EMAIL PER GYI HAI YAA NHI ISLYE VERIFY KARTE HAI  ")
     @PostMapping("/verify/OTP")
-    public ResponseEntity<Map<String ,String>> checkOTP(@RequestBody sendOTPRequestForgertpassword checkemail){
+    public ResponseEntity<Map<String ,String>> checkOTP(@RequestBody OTPverfyforSetpassword checkemail){
         String email = checkemail.getEmail();
-        String otp = storeOTP.get(email);
+        String otp = checkemail.getOTP();
         
         
         Map<String ,String> response = new HashMap<>();
