@@ -176,7 +176,7 @@ public class SecurityConfig {
 
                                                                 // Captain auth flow
                                                                 "/saveCaptaindata", "/captainotpverify","/SendOTPonemail",
-                                                                "/CaptainOTPverify.html",
+                                                                "/CaptainOTPverify.html","/verifyOTP",
                                                                 "/captainsetpassword", "/Captainsignsetpassword.html",
                                                                 "/login/captain", "/CaptainLoginpage.html",
                                                                 "/captainsign-in.html",
