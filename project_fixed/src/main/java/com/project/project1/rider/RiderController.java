@@ -4,6 +4,7 @@ import com.project.project1.jwt.JwtUtil;
 import com.project.project1.rider.RiderDTO.RiderLoginDto;
 import com.project.project1.rider.RiderDTO.SendOtpDto;
 import com.project.project1.rider.RiderDTO.forgetpasswordModul.SetPasswordDto;
+import com.project.project1.rider.RiderDTO.forgetpasswordModul.sendOTPRequestForgertpassword;
 import com.project.project1.rider.RiderDTO.LoginOTPverify;
 
 
@@ -473,36 +474,23 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
         resp.put("message", "Rider forget password endpoint");
         return ResponseEntity.ok(resp);
     }
+    //------------------------------------FORGETPASSWORD------------------------------------------------
 
-    @Operation(summary = "Forget Password - Send OTP or Verify OTP")
+    @Operation(summary = "5......  Forget Password - Send OTP or Verify OTP")
     @PostMapping("/riderForgetPassword")
     public ResponseEntity<Map<String, Object>> sendForgetOtp(
-            @RequestParam String email,
-            @RequestParam(required = false) String otp) {
+            @RequestBody sendOTPRequestForgertpassword email
+        ) {
         Map<String, Object> response = new HashMap<>();
 
-        // If OTP parameter is provided, verify it
-        if (otp != null && !otp.trim().isEmpty()) {
-            String savedOtp = storeOTP.get(email);
-            if (savedOtp != null && savedOtp.equals(otp.trim())) {
-                storeOTP.remove(email);
-                response.put("status", "success");
-                response.put("message", "OTP verified successfully");
-                response.put("email", email);
-                return ResponseEntity.ok(response);
-            } else {
-                response.put("status", "error");
-                response.put("message", "invalidOtp");
-                return ResponseEntity.badRequest().body(response);
-            }
-        }
+    
 
         // If OTP is NOT provided, generate and send OTP
-        boolean riderExists = riderService.forgetpassword(email);
+        boolean riderExists = riderService.forgetpassword(email.getEmail());
         if (riderExists) {
             String generatedOtp = String.valueOf(100000 + new Random().nextInt(900000));
-            storeOTP.put(email, generatedOtp);
-            sendOtpEmail(email, generatedOtp, "Forget Password OTP - Project");
+            storeOTP.put(email.getEmail(), generatedOtp);
+            sendOtpEmail(email.getEmail(), generatedOtp, "Forget Password OTP - Project");
             response.put("status", "success");
             response.put("message", "OTP sent for password reset");
             response.put("email", email);
@@ -513,6 +501,29 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
         response.put("message", "emailNotFound");
         return ResponseEntity.badRequest().body(response);
     }
+
+    @Operation(summary="5.1......VERY OTP THAT ARE SEND FORGET THE PASSWORD THAT MEAN HERE BE OTP CHECK KARNA HAI KI OTP SHI EMAIL PER GYI HAI YAA NHI ISLYE VERIFY KARTE HAI  ")
+    @PostMapping("/verify/OTP")
+    public ResponseEntity<Map<String ,String>> checkOTP(@RequestBody sendOTPRequestForgertpassword checkemail){
+        String email = checkemail.getEmail();
+        String otp = storeOTP.get(email);
+        
+        
+        Map<String ,String> response = new HashMap<>();
+        String savedOtp = storeOTP.get(email);
+        if(savedOtp != null && savedOtp.equals(otp)){
+            storeOTP.remove(email);
+            response.put("status", "success");
+            response.put("message", "OTP verified successfully");
+            response.put("email", email);
+            response.put("otp", otp);
+            return ResponseEntity.ok(response);
+        }
+        response.put("status", "error");
+        response.put("message", "invalidOtp");
+        return ResponseEntity.badRequest().body(response);
+    }
+
 
     @Operation(summary = "Forget Password OTP page Info")
     @GetMapping("/riderVerifyForgetOtp")
