@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.project.project1.captain.CaptaineDTO.firstSendOTP;
+import com.project.project1.captain.CaptaineDTO.VerifyOTP;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -56,6 +58,43 @@ public class CaptainController {
     @GetMapping("/saveCaptaindata")
     public ResponseEntity<Map<String, Object>> getCaptains() {
         return ResponseEntity.ok(Map.of("status", "success", "message", "Captain registration endpoint"));
+    }
+
+    @Operation(summary="1...... SEND THE OTP WAYA EMAIL ")
+    @PostMapping("/SendOTPonemail")
+    public ResponseEntity<Map<String ,Object>> sendotp(@RequestBody firstSendOTP send)
+    {
+        Map<String,Object> response = new HashMap<>();
+        String email = send.getEmail();
+        String otp = generateOtp();
+        storeOTP.put(email, otp);
+        emailService.sendEmail(email, "OTP Verification - Project", "Your OTP is: " + otp);
+        response.put("status", "success");
+        response.put("message", "OTP sent");
+        response.put("email", email);
+        response.put("otp", otp);
+        return ResponseEntity.ok(response);
+
+    }
+    @Operation(summary="2...... verify the OPT that right or not ")
+    @PostMapping("/verifyOTP")
+    public ResponseEntity verifyOTP(@RequestBody VerifyOTP verify)
+    {
+        Map<String,Object> response = new HashMap<>();
+        String email = verify.getEmail();
+        String otp = verify.getOTP();
+        String savedOtp = storeOTP.get(email);
+        if(savedOtp!=null && savedOtp.equals(otp))
+        {
+            storeOTP.remove(email);
+            response.put("status", "success");
+            response.put("message", "OTP verified successfully");
+            response.put("email", email);
+            return ResponseEntity.ok(response);
+        }
+        response.put("status", "error");
+        response.put("message", "invalidOtp");
+        return ResponseEntity.badRequest().body(response);
     }
 
     @Operation(summary = "Save Captain Data and Send OTP")
@@ -276,7 +315,7 @@ public class CaptainController {
             @RequestParam String city,
             @RequestParam String district,
             @RequestParam String state,
-            @RequestParam(required = false, defaultValue = "bike") String rideType,
+            @RequestParam(required = false) String rideType,
             @RequestParam(value = "profileImage", required = false) MultipartFile profileImage) throws IOException {
         Map<String, Object> response = new HashMap<>();
         try {

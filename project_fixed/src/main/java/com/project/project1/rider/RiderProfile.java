@@ -16,5 +16,9 @@ public class RiderProfile {
     private String city;
     private String district;
     private String state;
+      private String profileImage;
+    private String imageType;
+    private Long imageSize;
+    private String rideType ;
    
 }

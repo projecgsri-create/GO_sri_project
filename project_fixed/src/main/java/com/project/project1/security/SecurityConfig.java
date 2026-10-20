@@ -175,7 +175,7 @@ public class SecurityConfig {
                                                                 "/ridersign-in.html",
 
                                                                 // Captain auth flow
-                                                                "/saveCaptaindata", "/captainotpverify",
+                                                                "/saveCaptaindata", "/captainotpverify","/SendOTPonemail",
                                                                 "/CaptainOTPverify.html",
                                                                 "/captainsetpassword", "/Captainsignsetpassword.html",
                                                                 "/login/captain", "/CaptainLoginpage.html",

@@ -19,5 +19,5 @@ public class CaptainProfile {
     private String profileImage;
     private String imageType;
     private Long imageSize;
-    private String rideType = "bike";
+    private String rideType ;
 }

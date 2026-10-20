@@ -75,7 +75,7 @@ public class CaptainService {
             Captain captain = optionalCaptain.get();
             captain.setUserName(captainProfile.getUserName());
             captain.setPhone_no(captainProfile.getPhoneNo());
-            captain.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
+            captain.setRideType(captainProfile.getRideType());
             captainRepository.save(captain);
         }
 
