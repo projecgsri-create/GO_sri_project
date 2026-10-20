@@ -71,7 +71,10 @@ public class RiderController {
         try {
             String otp = String.valueOf(1000 + new Random().nextInt(9000));
             storeOTP.put(useremail.getUseremail(), otp);
-            sendOtpEmail(useremail.getUseremail(), otp, "OTP Verification - Project1");
+            LoginOTPverify optstore=new LoginOTPverify();
+            optstore.setUseremail(useremail.getUseremail());
+            optstore.setOtp(otp);
+            sendOtpEmail(optstore.getUseremail(), optstore.getOtp(), "OTP Verification - Project1");
             response.put("status", "success");
             response.put("message", "OTP sent successfully");
             response.put("email", useremail.getUseremail());

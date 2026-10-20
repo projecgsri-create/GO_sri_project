@@ -170,7 +170,7 @@ public class SecurityConfig {
                                                                 "/riderSetPassword", "/setpassword.html",
                                                                 "/riderForgetPassword", "/forgetpassword.html",
                                                                 "/riderResetPassword", "/resetpassword.html",
-                                                                "/rider/sendOtp","/rider/verifyOtp",
+                                                                "/rider/sendOtp", "/rider/verifyOtp",
                                                                 "/riderVerifyForgetOtp",
                                                                 "/ridersign-in.html",
 
@@ -214,7 +214,8 @@ public class SecurityConfig {
 
                                                                 // Actuator & Spring Boot Admin GUI Dashboard
                                                                 "/actuator/**", "/assets/**", "/instances/**",
-                                                                "/applications/**", "/wallboard/**", "/admin/**", "/admin",
+                                                                "/applications/**", "/wallboard/**", "/admin/**",
+                                                                "/admin",
 
                                                                 // Admin login
                                                                 "/admin-login.html", "/admin-login")
