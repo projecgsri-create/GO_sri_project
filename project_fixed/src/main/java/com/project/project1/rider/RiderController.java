@@ -3,7 +3,8 @@ package com.project.project1.rider;
 import com.project.project1.jwt.JwtUtil;
 import com.project.project1.rider.RiderDTO.RiderLoginDto;
 import com.project.project1.rider.RiderDTO.SendOtpDto;
-import com.project.project1.rider.RiderDTO.forgetpasswordModul.SetPasswordDto;
+import com.project.project1.rider.RiderDTO.forgetpasswordModul.ResetPasswordDto;
+//import com.project.project1.rider.RiderDTO.forgetpasswordModul.SetPasswordDto;
 import com.project.project1.rider.RiderDTO.forgetpasswordModul.sendOTPRequestForgertpassword;
 import com.project.project1.rider.RiderDTO.LoginOTPverify;
 
@@ -300,7 +301,7 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
         return ResponseEntity.ok(resp);
     }
 
-    @Operation(summary = "Password Save karo")
+  /*   @Operation(summary = "Password Save karo")
     @PostMapping("/riderSetPassword")
     public ResponseEntity<Map<String, Object>> updatePassword(
            @RequestBody SetPasswordDto user_set_password,
@@ -357,7 +358,7 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
             resp.put("message", e.getMessage() != null ? e.getMessage() : "Internal server error");
             return ResponseEntity.status(500).body(resp);
         }
-    }
+    }*/
 
     @Operation(summary = "Logout karo")
     @GetMapping("/riderLogout")
@@ -523,8 +524,41 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
         response.put("message", "invalidOtp");
         return ResponseEntity.badRequest().body(response);
     }
+     @Operation(summary = "6....... naya password save karo")
+    @PostMapping("/riderResetPassword")
+    public ResponseEntity<Map<String, Object>> resetPassword(
+            @RequestBody ResetPasswordDto resetpassword,
+            HttpServletResponse response) {
+        Map<String, Object> resp = new HashMap<>();
+                
+        String email = resetpassword.getUseremail();
+        String password = resetpassword.getPassword();
+        String confirmPassword = resetpassword.getConfirmPassword();
+
+        if (password == null || password.isEmpty() || confirmPassword == null || confirmPassword.isEmpty()) {
+            resp.put("status", "error");
+            resp.put("message", "emptyFields");
+            return ResponseEntity.badRequest().body(resp);
+        }
+        if (!password.equals(confirmPassword)) {
+            resp.put("status", "error");
+            resp.put("message", "passwordMismatch");
+            return ResponseEntity.badRequest().body(resp);
+        }
+        RiderEntity updatedRider = riderService.updatePassword(email, password, confirmPassword);
+        if (updatedRider != null) {
+            resp.put("status", "success");
+            resp.put("message", "Password reset successfully");
+            resp.put("email", email);
+            return ResponseEntity.ok(resp);
+        }
+        resp.put("status", "error");
+        resp.put("message", "updateFailed");
+        return ResponseEntity.badRequest().body(resp);
+    }
 
 
+//-----------------------------------------------end forget password -----------------------------------------------------------------------
     @Operation(summary = "Forget Password OTP page Info")
     @GetMapping("/riderVerifyForgetOtp")
     public ResponseEntity<Map<String, Object>> showVerifyForgetOtpPage(
@@ -573,36 +607,7 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
         return ResponseEntity.ok(resp);
     }
 
-    @Operation(summary = "Naya password save karo")
-    @PostMapping("/riderResetPassword")
-    public ResponseEntity<Map<String, Object>> resetPassword(
-            @RequestParam String email,
-            @RequestParam String password,
-            @RequestParam String confirmPassword,
-            HttpServletResponse response) {
-        Map<String, Object> resp = new HashMap<>();
-        if (password == null || password.isEmpty() || confirmPassword == null || confirmPassword.isEmpty()) {
-            resp.put("status", "error");
-            resp.put("message", "emptyFields");
-            return ResponseEntity.badRequest().body(resp);
-        }
-        if (!password.equals(confirmPassword)) {
-            resp.put("status", "error");
-            resp.put("message", "passwordMismatch");
-            return ResponseEntity.badRequest().body(resp);
-        }
-        RiderEntity updatedRider = riderService.updatePassword(email, password, confirmPassword);
-        if (updatedRider != null) {
-            resp.put("status", "success");
-            resp.put("message", "Password reset successfully");
-            resp.put("email", email);
-            return ResponseEntity.ok(resp);
-        }
-        resp.put("status", "error");
-        resp.put("message", "updateFailed");
-        return ResponseEntity.badRequest().body(resp);
-    }
-
+   
     private void sendOtpEmail(String toEmail, String otp, String subject) {
         String body = "Namaste!\n\nYour OTP is: " + otp + "\n\nDo not share this with anyone.\n\nProject Team";
         emailService.sendEmail(toEmail, subject, body);
