@@ -89,7 +89,7 @@ public class CaptainController {
         String savedOtp = storeOTP.get(email);
         if (savedOtp != null && savedOtp.equals(otp)) {
             CaptainProfile data = new CaptainProfile();
-            if(!email.equals(captainProfileRepository.findByemail(email)))
+            if (captainProfileRepository.findByUserEmail(email).isEmpty())
             {
             data.setUserEmail(email);
             captainProfileRepository.save(data);
@@ -346,17 +346,27 @@ public ResponseEntity<Map<String, Object>> saveProfile(
         CaptainProfile getemail=new CaptainProfile();
             
         String email=getemail.getUserEmail();
-        
+            // login hai to token wala email
 
         if (email == null) {                            // sign-up: email body se
-            
+            email = wt.getUseremail() == null ? "" : wt.getUseremail().trim();
             if (email.isEmpty()) {
                 response.put("status", "error");
                 response.put("message", "Email is required");
                 return ResponseEntity.badRequest().body(response);
             }
-           
-         
+            // guard: captain registered ho, aur profile pehle se na bani ho
+            if (captainRepository.findByUseremail(email).isEmpty()) {
+                response.put("status", "error");
+                response.put("message", "Captain not registered");
+                return ResponseEntity.status(404).body(response);
+            }
+            if (captainProfileRepository.findByUserEmail(email)
+                    .map(pr -> pr.getUserName() != null && !pr.getUserName().isBlank()).orElse(false)) {
+                response.put("status", "error");
+                response.put("message", "Profile already exists. Please login to update.");
+                return ResponseEntity.status(403).body(response);
+            }
         }
 
         CaptainProfile p = new CaptainProfile();

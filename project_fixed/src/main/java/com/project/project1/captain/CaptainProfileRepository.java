@@ -9,5 +9,5 @@ import java.util.Optional;
 public interface CaptainProfileRepository extends MongoRepository<CaptainProfile, String> {
     Optional<CaptainProfile> findByUserEmail(String email);
 
-    Object findByemail(String email);
+    
 }

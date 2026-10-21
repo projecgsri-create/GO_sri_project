@@ -91,6 +91,10 @@ public class SecurityConfig {
                                                 }))
                                 .authorizeHttpRequests(auth -> auth
 
+                                                // Captain sign-up: profile save (token abhi nahi hota)
+                                                .requestMatchers(org.springframework.http.HttpMethod.POST, "/captainprofile")
+                                                .permitAll()
+
                                                 // ── ADMIN only ──
                                                 .requestMatchers(
                                                                 "/document-verify.html", "/document/verify",

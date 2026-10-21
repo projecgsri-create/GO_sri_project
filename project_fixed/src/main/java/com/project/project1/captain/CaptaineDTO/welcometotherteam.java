@@ -13,6 +13,7 @@ public class welcometotherteam {
     private String whereyourwanttorider;
     private String gender;
 
-    
+     @JsonAlias({"email", "userEmail"})
+    private String useremail;  
 
 }
