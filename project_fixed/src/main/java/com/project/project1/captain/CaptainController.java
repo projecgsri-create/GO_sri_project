@@ -3,6 +3,7 @@ package com.project.project1.captain;
 import com.project.project1.jwt.JwtUtil;
 import com.project.project1.document.DocumentServies;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.project.project1.captain.CaptaineDTO.firstSendOTP;
+import com.project.project1.captain.CaptaineDTO.welcometotherteam;
 import com.project.project1.captain.CaptaineDTO.VerifyOTP;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -60,13 +62,13 @@ public class CaptainController {
         return ResponseEntity.ok(Map.of("status", "success", "message", "Captain registration endpoint"));
     }
 
-    @Operation(summary="1...... SEND THE OTP WAYA EMAIL ")
+    @Operation(summary = "1...... SEND THE OTP WAYA EMAIL ")
     @PostMapping("/SendOTPonemail")
-    public ResponseEntity<Map<String ,Object>> sendotp(@RequestBody firstSendOTP send)
-    {
-        Map<String,Object> response = new HashMap<>();
+    public ResponseEntity<Map<String, Object>> sendotp(@RequestBody firstSendOTP send) {
+        Map<String, Object> response = new HashMap<>();
         String email = send.getEmail();
         String otp = generateOtp();
+
         storeOTP.put(email, otp);
         emailService.sendEmail(email, "OTP Verification - Project", "Your OTP is: " + otp);
         response.put("status", "success");
@@ -76,16 +78,18 @@ public class CaptainController {
         return ResponseEntity.ok(response);
 
     }
-    @Operation(summary="2...... verify the OPT that right or not ")
+
+    @Operation(summary = "2...... verify the OPT that right or not ")
     @PostMapping("/verifyOTP")
-    public ResponseEntity verifyOTP(@RequestBody VerifyOTP verify)
-    {
-        Map<String,Object> response = new HashMap<>();
+    public ResponseEntity verifyOTP(@RequestBody VerifyOTP verify) {
+        Map<String, Object> response = new HashMap<>();
         String email = verify.getEmail();
         String otp = verify.getOTP();
         String savedOtp = storeOTP.get(email);
-        if(savedOtp!=null && savedOtp.equals(otp))
-        {
+        if (savedOtp != null && savedOtp.equals(otp)) {
+            CaptainProfile data = new CaptainProfile();
+            data.setUseremail(email);
+            captainProfileRepository.save(data);
             storeOTP.remove(email);
             response.put("status", "success");
             response.put("message", "OTP verified successfully");
@@ -199,7 +203,8 @@ public class CaptainController {
     @Operation(summary = "Show Set Password Page Info")
     @GetMapping("/captainsetpassword")
     public ResponseEntity<Map<String, Object>> getMethodName(@RequestParam String email) {
-        return ResponseEntity.ok(Map.of("status", "success", "email", email, "message", "Captain set password endpoint"));
+        return ResponseEntity
+                .ok(Map.of("status", "success", "email", email, "message", "Captain set password endpoint"));
     }
 
     @Operation(summary = "Set Password after OTP Verification")
@@ -256,95 +261,99 @@ public class CaptainController {
         return ResponseEntity.ok(Map.of("status", "success", "email", email, "message", "Captain profile endpoint"));
     }
 
-    @Operation(summary = "Get Captain Profile Data")
-    @GetMapping("/captainprofile/data")
-    public ResponseEntity<?> getCaptainProfileData(@RequestParam(required = false) String email) {
-        try {
-            String loggedInEmail = getLoggedInUserEmail();
-            String targetEmail = (email != null && !email.trim().isEmpty()) ? email : loggedInEmail;
-            if (!loggedInEmail.equalsIgnoreCase(targetEmail)) {
-                return ResponseEntity.status(403)
-                        .body(Map.of("success", false, "message", "Access denied: Not authorized"));
-            }
-            Map<String, String> data = new HashMap<>();
-            Optional<Captain> optionalCaptain = captainRepository.findByUseremail(targetEmail);
-            if (optionalCaptain.isPresent()) {
-                Captain captain = optionalCaptain.get();
-                data.put("userName", captain.getUserName());
-                data.put("phone_no", captain.getPhone_no());
-                data.put("useremail", captain.getUseremail());
-            }
-            Optional<CaptainProfile> optionalProfile = captainProfileRepository.findByUserEmail(targetEmail);
-            if (optionalProfile.isPresent()) {
-                CaptainProfile profile = optionalProfile.get();
+    /*
+     * @Operation(summary = "Get Captain Profile Data")
+     * 
+     * @GetMapping("/captainprofile/data")
+     * public ResponseEntity<?> getCaptainProfileData(@RequestParam(required =
+     * false) String email) {
+     * try {
+     * String loggedInEmail = getLoggedInUserEmail();
+     * String targetEmail = (email != null && !email.trim().isEmpty()) ? email :
+     * loggedInEmail;
+     * if (!loggedInEmail.equalsIgnoreCase(targetEmail)) {
+     * return ResponseEntity.status(403)
+     * .body(Map.of("success", false, "message", "Access denied: Not authorized"));
+     * }
+     * Map<String, String> data = new HashMap<>();
+     * Optional<Captain> optionalCaptain =
+     * captainRepository.findByUseremail(targetEmail);
+     * if (optionalCaptain.isPresent()) {
+     * Captain captain = optionalCaptain.get();
+     * data.put("userName", captain.getUserName());
+     * data.put("phone_no", captain.getPhone_no());
+     * data.put("useremail", captain.getUseremail());
+     * }
+     * Optional<CaptainProfile> optionalProfile =
+     * captainProfileRepository.findByUserEmail(targetEmail);
+     * if (optionalProfile.isPresent()) {
+     * CaptainProfile profile = optionalProfile.get();
+     * 
+     * String street = profile.getStreet();
+     * data.put("street", street != null ? street : "");
+     * 
+     * String city = profile.getCity();
+     * data.put("city", city != null ? city : "");
+     * 
+     * String district = profile.getDistrict();
+     * data.put("district", district != null ? district : "");
+     * 
+     * String state = profile.getState();
+     * data.put("state", state != null ? state : "");
+     * 
+     * String profileImage = profile.getProfileImage();
+     * data.put("profileImage", profileImage != null ? profileImage : "");
+     * 
+     * String imageType = profile.getImageType();
+     * data.put("imageType", imageType != null ? imageType : "");
+     * 
+     * String rideType = profile.getRideType();
+     * data.put("rideType", rideType != null ? rideType : "bike");
+     * }
+     * return ResponseEntity.ok(data);
+     * } catch (Exception e) {
+     * return ResponseEntity.status(403).body(Map.of("success", false, "message",
+     * e.getMessage()));
+     * }
+     * }
+     */
 
-                String street = profile.getStreet();
-                data.put("street", street != null ? street : "");
-
-                String city = profile.getCity();
-                data.put("city", city != null ? city : "");
-
-                String district = profile.getDistrict();
-                data.put("district", district != null ? district : "");
-
-                String state = profile.getState();
-                data.put("state", state != null ? state : "");
-
-                String profileImage = profile.getProfileImage();
-                data.put("profileImage", profileImage != null ? profileImage : "");
-
-                String imageType = profile.getImageType();
-                data.put("imageType", imageType != null ? imageType : "");
-
-                String rideType = profile.getRideType();
-                data.put("rideType", rideType != null ? rideType : "bike");
-            }
-            return ResponseEntity.ok(data);
-        } catch (Exception e) {
-            return ResponseEntity.status(403).body(Map.of("success", false, "message", e.getMessage()));
-        }
-    }
-
-    @Operation(summary = "Save or Update Captain Profile with Image")
+    @Operation(summary = "3........Save or Update Captain Profile with Image")
     @PostMapping("/captainprofile")
     public ResponseEntity<Map<String, Object>> saveProfile(
-            @RequestParam String userName,
-            @RequestParam String phone_no,
-            @RequestParam String useremail,
-            @RequestParam String street,
-            @RequestParam String city,
-            @RequestParam String district,
-            @RequestParam String state,
-            @RequestParam(required = false) String rideType,
+            @RequestBody welcometotherteam wt,
             @RequestParam(value = "profileImage", required = false) MultipartFile profileImage) throws IOException {
         Map<String, Object> response = new HashMap<>();
         try {
-            String loggedInEmail = getLoggedInUserEmail();
-            if (!loggedInEmail.equalsIgnoreCase(useremail)) {
-                response.put("status", "error");
-                response.put("message", "unauthorized");
-                return ResponseEntity.status(403).body(response);
+            String username = wt.getUserName();
+            LocalDate dateofbrith = wt.getDateOfBirth();
+            String whereyourwanttorider = wt.getWhereyourwanttorider();
+            String gender = wt.getGender();
+            CaptainProfile email = new CaptainProfile();
+
+            Optional<CaptainProfile> useremail = captainProfileRepository.findByUserEmail(email.getUseremail());
+            if (useremail.isPresent()) {
+                String useremail1 = useremail.get().getUseremail();
+
+                CaptainProfile captainProfile = new CaptainProfile();
+                captainProfile.setUserName(username);
+                captainProfile.setData_of_birth(dateofbrith);
+                captainProfile.setWhereyourwanttorider(whereyourwanttorider);
+                captainProfile.setGender(gender);
+                captainService.updateProfile(useremail1, captainProfile, profileImage);
+                response.put("status", "success");
+                response.put("message", "Profile saved successfully with image!");
+                response.put("email", useremail1);
+                return ResponseEntity.ok(response);
             }
-            CaptainProfile captainProfile = new CaptainProfile();
-            captainProfile.setUserName(userName);
-            captainProfile.setPhoneNo(phone_no);
-            captainProfile.setUserEmail(useremail);
-            captainProfile.setStreet(street);
-            captainProfile.setCity(city);
-            captainProfile.setDistrict(district);
-            captainProfile.setState(state);
-            captainProfile.setRideType(rideType);
-            captainService.updateProfile(useremail, captainProfile, profileImage);
-            response.put("status", "success");
-            response.put("message", "Profile saved successfully with image!");
-            response.put("email", useremail);
-            return ResponseEntity.ok(response);
         } catch (IOException e) {
             e.printStackTrace();
             response.put("status", "error");
             response.put("message", "uploadFailed");
             return ResponseEntity.status(500).body(response);
         }
+        return ResponseEntity.ok(response);
+
     }
 
     @Operation(summary = "Captain Logout")
@@ -450,7 +459,8 @@ public class CaptainController {
         if (userExists.isPresent()) {
             String generatedOtp = String.valueOf(100000 + new Random().nextInt(900000));
             storeOTP.put(email, generatedOtp);
-            emailService.sendEmail(email, "OTP for Password Reset - Project", "Your OTP for password reset is: " + generatedOtp);
+            emailService.sendEmail(email, "OTP for Password Reset - Project",
+                    "Your OTP for password reset is: " + generatedOtp);
             response.put("status", "success");
             response.put("message", "OTP sent for password reset");
             response.put("email", email);
@@ -466,7 +476,8 @@ public class CaptainController {
     @Operation(summary = "Show Password Reset Page Info")
     @GetMapping("/captainResetPasswordCheck")
     public ResponseEntity<Map<String, Object>> redirectupdatepassString(@RequestParam String email) {
-        return ResponseEntity.ok(Map.of("status", "success", "email", email, "message", "Captain password reset endpoint"));
+        return ResponseEntity
+                .ok(Map.of("status", "success", "email", email, "message", "Captain password reset endpoint"));
     }
 
     @Operation(summary = "Reset Captain Password")

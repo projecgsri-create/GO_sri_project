@@ -1,5 +1,7 @@
 package com.project.project1.captain;
 
+import java.time.LocalDate;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.Data;
@@ -19,5 +21,7 @@ public class Captain {
     private Double averageRating = 0.0;
     private Integer totalRatingsCount = 0;
     private Integer completedRides = 0;
+    private LocalDate data_of_birth;
+    private String whereyourwanttorider;
     private String rideType = "bike";
 }
