@@ -89,23 +89,21 @@ public class CaptainController {
         String savedOtp = storeOTP.get(email);
         if (savedOtp != null && savedOtp.equals(otp)) {
             CaptainProfile data = new CaptainProfile();
-            if (captainProfileRepository.findByUserEmail(email).isEmpty())
-            {
-            data.setUserEmail(email);
-            captainProfileRepository.save(data);
-            storeOTP.remove(email);
-            response.put("status", "success");
-            response.put("message", "OTP verified successfully");
-            response.put("email", email);
-            return ResponseEntity.ok(response);
-            }
-            else{
-               //  captainProfileRepository.save(data);
-            storeOTP.remove(email);
-            response.put("status", "success");
-            response.put("message", "already register");
-            response.put("email", email);
-            return ResponseEntity.ok(response);
+            if (!email.equals(captainProfileRepository.findByUserEmail(email))) {
+                data.setUserEmail(email);
+                captainProfileRepository.save(data);
+                storeOTP.remove(email);
+                response.put("status", "success");
+                response.put("message", "OTP verified successfully");
+                response.put("email", email);
+                return ResponseEntity.ok(response);
+            } else {
+                // captainProfileRepository.save(data);
+                storeOTP.remove(email);
+                response.put("status", "success");
+                response.put("message", "already register");
+                response.put("email", email);
+                return ResponseEntity.ok(response);
             }
         }
         response.put("status", "error");
@@ -330,76 +328,65 @@ public class CaptainController {
      * }
      */
     private String currentEmailOrNull() {
-    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-    if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) return null;
-    return auth.getName();
-}
-
-   @Operation(summary = "3........Save or Update Captain Profile with Image")
-@PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-public ResponseEntity<Map<String, Object>> saveProfile(
-        @RequestPart("data") String dataJson,
-        @RequestPart(value = "profileImage", required = false) MultipartFile profileImage) {
-
-    Map<String, Object> response = new HashMap<>();
-    // Swagger "data" part ko text/plain bhejta hai, isliye String lekar khud JSON parse karte hain
-    welcometotherteam wt;
-    try {
-        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
-        wt = mapper.readValue(dataJson, welcometotherteam.class);
-    } catch (Exception e) {
-        response.put("status", "error");
-        response.put("message", "Invalid JSON in 'data': " + e.getMessage());
-        return ResponseEntity.badRequest().body(response);
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken)
+            return null;
+        return auth.getName();
     }
-    try {
-        CaptainProfile getemail=new CaptainProfile();
-            
-        String email=getemail.getUserEmail();
+
+    @Operation(summary = "3........Save or Update Captain Profile with Image")
+    @PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> saveProfile(
+            @RequestPart("data") welcometotherteam wt,
+            @RequestPart(value = "profileImage", required = false) MultipartFile profileImage) {
+
+        Map<String, Object> response = new HashMap<>();
+        try {
+            CaptainProfile getemail = new CaptainProfile();
+
+            String email = getemail.getUserEmail();
             // login hai to token wala email
 
-        if (email == null) {                            // sign-up: email body se
-            email = wt.getUseremail() == null ? "" : wt.getUseremail().trim();
-            if (email.isEmpty()) {
-                response.put("status", "error");
-                response.put("message", "Email is required");
-                return ResponseEntity.badRequest().body(response);
+            if (email == null) { // sign-up: email body se
+                email = wt.getUseremail() == null ? "" : wt.getUseremail().trim();
+                if (email.isEmpty()) {
+                    response.put("status", "error");
+                    response.put("message", "Email is required");
+                    return ResponseEntity.badRequest().body(response);
+                }
+                // guard: captain registered ho, aur profile pehle se na bani ho
+                if (captainRepository.findByUseremail(email).isEmpty()) {
+                    response.put("status", "error");
+                    response.put("message", "Captain not registered");
+                    return ResponseEntity.status(404).body(response);
+                }
+                if (captainProfileRepository.findByUserEmail(email).isPresent()) {
+                    response.put("status", "error");
+                    response.put("message", "Profile already exists. Please login to update.");
+                    return ResponseEntity.status(403).body(response);
+                }
             }
-            // guard: captain registered ho, aur profile pehle se na bani ho
-            if (captainRepository.findByUseremail(email).isEmpty()) {
-                response.put("status", "error");
-                response.put("message", "Captain not registered");
-                return ResponseEntity.status(404).body(response);
-            }
-            if (captainProfileRepository.findByUserEmail(email)
-                    .map(pr -> pr.getUserName() != null && !pr.getUserName().isBlank()).orElse(false)) {
-                response.put("status", "error");
-                response.put("message", "Profile already exists. Please login to update.");
-                return ResponseEntity.status(403).body(response);
-            }
+
+            CaptainProfile p = new CaptainProfile();
+            p.setUserEmail(email);
+            p.setUserName(wt.getUserName());
+            p.setData_of_birth(wt.getDateOfBirth());
+            p.setWhereyourwanttorider(wt.getWhereyourwanttorider());
+            p.setGender(wt.getGender());
+
+            captainService.updateProfile(email, p, profileImage);
+
+            response.put("status", "success");
+            response.put("message", "Profile saved successfully with image!");
+            response.put("email", email);
+            return ResponseEntity.ok(response);
+        } catch (IOException e) {
+            e.printStackTrace();
+            response.put("status", "error");
+            response.put("message", "uploadFailed");
+            return ResponseEntity.status(500).body(response);
         }
-
-        CaptainProfile p = new CaptainProfile();
-        p.setUserEmail(email);
-        p.setUserName(wt.getUserName());
-        p.setData_of_birth(wt.getDateOfBirth());
-        p.setWhereyourwanttorider(wt.getWhereyourwanttorider());
-        p.setGender(wt.getGender());
-
-        captainService.updateProfile(email, p, profileImage);
-
-        response.put("status", "success");
-        response.put("message", "Profile saved successfully with image!");
-        response.put("email", email);
-        return ResponseEntity.ok(response);
-    } catch (IOException e) {
-        e.printStackTrace();
-        response.put("status", "error");
-        response.put("message", "uploadFailed");
-        return ResponseEntity.status(500).body(response);
     }
-}
 
     @Operation(summary = "Captain Logout")
     @GetMapping("/captainLogout")
