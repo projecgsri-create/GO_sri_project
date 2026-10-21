@@ -338,10 +338,21 @@ public class CaptainController {
    @Operation(summary = "3........Save or Update Captain Profile with Image")
 @PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 public ResponseEntity<Map<String, Object>> saveProfile(
-        @RequestPart("data") welcometotherteam wt,
+        @RequestPart("data") String dataJson,
         @RequestPart(value = "profileImage", required = false) MultipartFile profileImage) {
 
     Map<String, Object> response = new HashMap<>();
+    // Swagger "data" part ko text/plain bhejta hai, isliye String lekar khud JSON parse karte hain
+    welcometotherteam wt;
+    try {
+        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        mapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+        wt = mapper.readValue(dataJson, welcometotherteam.class);
+    } catch (Exception e) {
+        response.put("status", "error");
+        response.put("message", "Invalid JSON in 'data': " + e.getMessage());
+        return ResponseEntity.badRequest().body(response);
+    }
     try {
         CaptainProfile getemail=new CaptainProfile();
             
