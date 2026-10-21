@@ -14,6 +14,7 @@ import com.project.project1.captain.CaptaineDTO.firstSendOTP;
 import com.project.project1.captain.CaptaineDTO.welcometotherteam;
 import com.project.project1.captain.CaptaineDTO.VerifyOTP;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -88,7 +89,7 @@ public class CaptainController {
         String savedOtp = storeOTP.get(email);
         if (savedOtp != null && savedOtp.equals(otp)) {
             CaptainProfile data = new CaptainProfile();
-            data.setUseremail(email);
+            data.setUserEmail(email);
             captainProfileRepository.save(data);
             storeOTP.remove(email);
             response.put("status", "success");
@@ -317,44 +318,62 @@ public class CaptainController {
      * }
      * }
      */
+    private String currentEmailOrNull() {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) return null;
+    return auth.getName();
+}
 
-    @Operation(summary = "3........Save or Update Captain Profile with Image")
-    @PostMapping("/captainprofile")
-    public ResponseEntity<Map<String, Object>> saveProfile(
-            @RequestBody welcometotherteam wt,
-            @RequestParam(value = "profileImage", required = false) MultipartFile profileImage) throws IOException {
-        Map<String, Object> response = new HashMap<>();
-        try {
-            String username = wt.getUserName();
-            LocalDate dateofbrith = wt.getDateOfBirth();
-            String whereyourwanttorider = wt.getWhereyourwanttorider();
-            String gender = wt.getGender();
-            CaptainProfile email = new CaptainProfile();
+   @Operation(summary = "3........Save or Update Captain Profile with Image")
+@PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+public ResponseEntity<Map<String, Object>> saveProfile(
+        @RequestPart("data") welcometotherteam wt,
+        @RequestPart(value = "profileImage", required = false) MultipartFile profileImage) {
 
-            Optional<CaptainProfile> useremail = captainProfileRepository.findByUserEmail(email.getUseremail());
-            if (useremail.isPresent()) {
-                String useremail1 = useremail.get().getUseremail();
+    Map<String, Object> response = new HashMap<>();
+    try {
+        String email = currentEmailOrNull();            // login hai to token wala email
 
-                CaptainProfile captainProfile = new CaptainProfile();
-                captainProfile.setUserName(username);
-                captainProfile.setData_of_birth(dateofbrith);
-                captainProfile.setWhereyourwanttorider(whereyourwanttorider);
-                captainProfile.setGender(gender);
-                captainService.updateProfile(useremail1, captainProfile, profileImage);
-                response.put("status", "success");
-                response.put("message", "Profile saved successfully with image!");
-                response.put("email", useremail1);
-                return ResponseEntity.ok(response);
+        if (email == null) {                            // sign-up: email body se
+            email = wt.getUseremail() == null ? "" : wt.getUseremail().trim();
+            if (email.isEmpty()) {
+                response.put("status", "error");
+                response.put("message", "Email is required");
+                return ResponseEntity.badRequest().body(response);
             }
-        } catch (IOException e) {
-            e.printStackTrace();
-            response.put("status", "error");
-            response.put("message", "uploadFailed");
-            return ResponseEntity.status(500).body(response);
+            // guard: captain registered ho, aur profile pehle se na bani ho
+            if (captainRepository.findByUseremail(email).isEmpty()) {
+                response.put("status", "error");
+                response.put("message", "Captain not registered");
+                return ResponseEntity.status(404).body(response);
+            }
+            if (captainProfileRepository.findByUserEmail(email).isPresent()) {
+                response.put("status", "error");
+                response.put("message", "Profile already exists. Please login to update.");
+                return ResponseEntity.status(403).body(response);
+            }
         }
-        return ResponseEntity.ok(response);
 
+        CaptainProfile p = new CaptainProfile();
+        p.setUserEmail(email);
+        p.setUserName(wt.getUserName());
+        p.setData_of_birth(wt.getDateOfBirth());
+        p.setWhereyourwanttorider(wt.getWhereyourwanttorider());
+        p.setGender(wt.getGender());
+
+        captainService.updateProfile(email, p, profileImage);
+
+        response.put("status", "success");
+        response.put("message", "Profile saved successfully with image!");
+        response.put("email", email);
+        return ResponseEntity.ok(response);
+    } catch (IOException e) {
+        e.printStackTrace();
+        response.put("status", "error");
+        response.put("message", "uploadFailed");
+        return ResponseEntity.status(500).body(response);
     }
+}
 
     @Operation(summary = "Captain Logout")
     @GetMapping("/captainLogout")

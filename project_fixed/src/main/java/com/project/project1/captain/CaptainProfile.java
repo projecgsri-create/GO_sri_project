@@ -11,7 +11,7 @@ import lombok.Data;
 public class CaptainProfile {
     private String id;
     private String userName;
-    private String useremail;
+    private String userEmail;
     private String phone_no;
     private String gender;
     private String password;

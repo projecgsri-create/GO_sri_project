@@ -74,7 +74,7 @@ public class CaptainService {
         if (optionalCaptain.isPresent()) {
             Captain captain = optionalCaptain.get();
             captain.setUserName(captainProfile.getUserName());
-            captain.setPhone_no(captainProfile.getPhoneNo());
+            
             captain.setRideType(captainProfile.getRideType());
             captainRepository.save(captain);
         }
@@ -96,7 +96,7 @@ public class CaptainService {
         if (optionalCaptain.isPresent()) {
             Captain captain = optionalCaptain.get();
             captain.setUserName(captainProfile.getUserName());
-            captain.setPhone_no(captainProfile.getPhoneNo());
+            
             captain.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
             captainRepository.save(captain);
         }
@@ -104,12 +104,8 @@ public class CaptainService {
         if (existingProfile.isPresent()) {
             CaptainProfile profile = existingProfile.get();
             profile.setUserName(captainProfile.getUserName());
-            profile.setPhoneNo(captainProfile.getPhoneNo());
             profile.setUserEmail(captainProfile.getUserEmail());
-            profile.setStreet(captainProfile.getStreet());
-            profile.setCity(captainProfile.getCity());
-            profile.setDistrict(captainProfile.getDistrict());
-            profile.setState(captainProfile.getState());
+            
             profile.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
             if (imageFile != null && !imageFile.isEmpty()) {
                 String base64Image = convertToBase64(imageFile);
