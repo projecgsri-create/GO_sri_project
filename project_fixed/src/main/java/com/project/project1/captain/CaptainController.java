@@ -332,7 +332,7 @@ public ResponseEntity<Map<String, Object>> saveProfile(
 
     Map<String, Object> response = new HashMap<>();
     try {
-        String email = currentEmailOrNull();            // login hai to token wala email
+            // login hai to token wala email
 
         if (email == null) {                            // sign-up: email body se
             email = wt.getUseremail() == null ? "" : wt.getUseremail().trim();
