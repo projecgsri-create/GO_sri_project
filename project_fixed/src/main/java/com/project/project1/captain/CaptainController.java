@@ -335,57 +335,51 @@ public class CaptainController {
     }
 
     @Operation(summary = "3........Save or Update Captain Profile with Image")
-    @PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/captainprofile")
     public ResponseEntity<Map<String, Object>> saveProfile(
-            @RequestPart("data") welcometotherteam wt,
-            @RequestParam(name = "profileImage") MultipartFile profileImage) {
+            @RequestPart welcometotherteam wt
+            /*@RequestPart("profileImage") MultipartFile profileImage */
+            ) throws IOException {
 
         Map<String, Object> response = new HashMap<>();
-        try {
-            CaptainProfile getemail = new CaptainProfile();
+        CaptainProfile getemail = new CaptainProfile();
 
-            String email = getemail.getUserEmail();
-            // login hai to token wala email
+        String email = getemail.getUserEmail();
+        // login hai to token wala email
 
-            if (email == null) { // sign-up: email body se
-                email = wt.getUseremail() == null ? "" : wt.getUseremail().trim();
-                if (email.isEmpty()) {
-                    response.put("status", "error");
-                    response.put("message", "Email is required");
-                    return ResponseEntity.badRequest().body(response);
-                }
-                // guard: captain registered ho, aur profile pehle se na bani ho
-                if (captainRepository.findByUseremail(email).isEmpty()) {
-                    response.put("status", "error");
-                    response.put("message", "Captain not registered");
-                    return ResponseEntity.status(404).body(response);
-                }
-                if (captainProfileRepository.findByUserEmail(email).isPresent()) {
-                    response.put("status", "error");
-                    response.put("message", "Profile already exists. Please login to update.");
-                    return ResponseEntity.status(403).body(response);
-                }
+        if (email == null) { // sign-up: email body se
+            email = wt.getUseremail() == null ? "" : wt.getUseremail().trim();
+            if (email.isEmpty()) {
+                response.put("status", "error");
+                response.put("message", "Email is required");
+                return ResponseEntity.badRequest().body(response);
             }
-
-            CaptainProfile p = new CaptainProfile();
-            p.setUserEmail(email);
-            p.setUserName(wt.getUserName());
-            p.setData_of_birth(wt.getDateOfBirth());
-            p.setWhereyourwanttorider(wt.getWhereyourwanttorider());
-            p.setGender(wt.getGender());
-
-            captainService.updateProfile(email, p, profileImage);
-
-            response.put("status", "success");
-            response.put("message", "Profile saved successfully with image!");
-            response.put("email", email);
-            return ResponseEntity.ok(response);
-        } catch (IOException e) {
-            e.printStackTrace();
-            response.put("status", "error");
-            response.put("message", "uploadFailed");
-            return ResponseEntity.status(500).body(response);
+            // guard: captain registered ho, aur profile pehle se na bani ho
+            if (captainRepository.findByUseremail(email).isEmpty()) {
+                response.put("status", "error");
+                response.put("message", "Captain not registered");
+                return ResponseEntity.status(404).body(response);
+            }
+            if (captainProfileRepository.findByUserEmail(email).isPresent()) {
+                response.put("status", "error");
+                response.put("message", "Profile already exists. Please login to update.");
+                return ResponseEntity.status(403).body(response);
+            }
         }
+
+        CaptainProfile p = new CaptainProfile();
+        p.setUserEmail(email);
+        p.setUserName(wt.getUserName());
+        p.setData_of_birth(wt.getDateOfBirth());
+        p.setWhereyourwanttorider(wt.getWhereyourwanttorider());
+        p.setGender(wt.getGender());
+
+      captainService.updateProfile(email, p/* , profileImage*/);
+
+        response.put("status", "success");
+        response.put("message", "Profile saved successfully with image!");
+        response.put("email", email);
+        return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Captain Logout")

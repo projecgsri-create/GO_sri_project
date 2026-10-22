@@ -62,19 +62,22 @@ public class CaptainService {
         return false;
     }
 
-    public CaptainProfile saveProfile(CaptainProfile captainProfile, MultipartFile imageFile) throws IOException {
-        if (imageFile != null && !imageFile.isEmpty()) {
-            String base64Image = convertToBase64(imageFile);
-            captainProfile.setProfileImage(base64Image);
-            captainProfile.setImageType(imageFile.getContentType());
-            captainProfile.setImageSize(imageFile.getSize());
-        }
+    public CaptainProfile saveProfile(CaptainProfile captainProfile /* , MultipartFile imageFile */)
+            throws IOException {
+        /*
+         * if (imageFile != null && !imageFile.isEmpty()) {
+         * String base64Image = convertToBase64(imageFile);
+         * captainProfile.setProfileImage(base64Image);
+         * captainProfile.setImageType(imageFile.getContentType());
+         * captainProfile.setImageSize(imageFile.getSize());
+         * }
+         */
 
         Optional<Captain> optionalCaptain = captainRepository.findByUseremail(captainProfile.getUserEmail());
         if (optionalCaptain.isPresent()) {
             Captain captain = optionalCaptain.get();
             captain.setUserName(captainProfile.getUserName());
-            
+
             captain.setRideType(captainProfile.getRideType());
             captainRepository.save(captain);
         }
@@ -87,7 +90,7 @@ public class CaptainService {
         return Base64.getEncoder().encodeToString(fileBytes);
     }
 
-    public CaptainProfile updateProfile(String email, CaptainProfile captainProfile, MultipartFile imageFile)
+    public CaptainProfile updateProfile(String email, CaptainProfile captainProfile /*,MultipartFile imageFile*/)
             throws IOException {
         Optional<CaptainProfile> existingProfile = captainProfileRepository.findByUserEmail(email);
 
@@ -107,15 +110,15 @@ public class CaptainService {
             profile.setUserEmail(captainProfile.getUserEmail());
             
             profile.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
-            if (imageFile != null && !imageFile.isEmpty()) {
+            /*if (imageFile != null && !imageFile.isEmpty()) {
                 String base64Image = convertToBase64(imageFile);
                 profile.setProfileImage(base64Image);
                 profile.setImageType(imageFile.getContentType());
                 profile.setImageSize(imageFile.getSize());
-            }
+            }*/
             return captainProfileRepository.save(profile);
         } else {
-            return saveProfile(captainProfile, imageFile);
+            return saveProfile(captainProfile/*, imageFile */);
         }
     }
 }
