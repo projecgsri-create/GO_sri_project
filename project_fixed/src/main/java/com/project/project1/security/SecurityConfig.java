@@ -134,6 +134,7 @@ public class SecurityConfig {
                                                                 "/bookRide/updateStatus",
                                                                 "/api/captain/location", "/api/captain/offline",
                                                                 "/captain-dashboard.html", "/captain_homepage.html",
+                                                                "/captaine_metadata_store",
                                                                 "/document-upload.html",
                                                                 "/Riderprofilepage.html", "/captainprofile",
                                                                 "/captainprofile/data", "/CaptainProfile.html",
@@ -185,7 +186,7 @@ public class SecurityConfig {
                                                                 "/login/captain", "/CaptainLoginpage.html",
                                                                 "/captainsign-in.html",
                                                                 "/CaptainloginOTP.html", "/Captainforgetpassword",
-                                                                "/RiderLoginpage.html", "/RiderloginOTP.html",
+                                                                "/RiderLoginpage.html", "/RiderloginOTP.html","/captaine_metadata_store",
                                                                 "/Ridersignsetpassword.html",
                                                                 "/rider/resendOtp", "/captain/resendOtp",
 

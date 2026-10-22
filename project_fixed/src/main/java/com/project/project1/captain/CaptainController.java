@@ -333,49 +333,47 @@ public class CaptainController {
             return null;
         return auth.getName();
     }
-    @Operation(summary = "Save or Update Captain Profile with Image")
-    @PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+
+    @Operation(summary = "3........Save or Update Captain Profile with Image")
+    @PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE )
     public ResponseEntity<Map<String, Object>> saveProfile(
-            @ModelAttribute welcometotherteam wt,
+          @ModelAttribute    welcometotherteam wt,
             @RequestPart(value = "profileImage", required = false) MultipartFile profileImage)
             throws IOException {
 
         Map<String, Object> response = new HashMap<>();
 
-        // ① Pehle JWT token se email nikalo (agar logged-in hai)
-        String email = currentEmailOrNull();
+       // String email = currentEmailOrNull();
+       /*  if (email == null) {
 
-        // ② Agar JWT se email nahi mila, toh request body (DTO) se lo (sign-up flow)
-        if (email == null) {
-            email = (wt.getUseremail() != null) ? wt.getUseremail().trim() : "";
-            if (email.isEmpty()) {
-                response.put("status", "error");
-                response.put("message", "Email is required");
-                return ResponseEntity.badRequest().body(response);
-            }
+            response.put("status", "error");
+            response.put("message", "Unauthenticated");
+            return ResponseEntity.status(401).body(response);
         }
-
-        // ③ Captain registered hai ya nahi check karo
-        if (captainRepository.findByUseremail(email).isEmpty()) {
+        if (captainRepository.findByUseremail(wt.getUseremail()).isEmpty()) {
             response.put("status", "error");
             response.put("message", "Captain not registered");
             return ResponseEntity.status(404).body(response);
+        }*/
+        if (captainProfileRepository.findByUserEmail(wt.getUseremail()).isPresent()) {
+            response.put("status", "error");
+            response.put("message", "Profile already exists.");
+            return ResponseEntity.status(403).body(response);
         }
 
-        // ④ Profile pehle se hai toh update hoga, nahi toh naya banega
         CaptainProfile p = new CaptainProfile();
-        p.setUserEmail(email);
+        p.setUserEmail(wt.getUseremail());
         p.setUserName(wt.getUserName());
         p.setData_of_birth(wt.getDateOfBirth());
         p.setWhereyourwanttorider(wt.getWhereyourwanttorider());
         p.setGender(wt.getGender());
 
-        // ⑤ Service call – image bhi pass karo (null ho sakti hai)
-        captainService.updateProfile(email, p, profileImage);
+        //
+        captainService.updateProfile(wt.getUseremail(), p ,profileImage);
 
         response.put("status", "success");
         response.put("message", "Profile saved successfully with image!");
-        response.put("email", email);
+        response.put("email",wt.getUseremail());
         return ResponseEntity.ok(response);
     }
 

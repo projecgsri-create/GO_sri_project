@@ -62,7 +62,7 @@ public class CaptainService {
         return false;
     }
 
-    public CaptainProfile saveProfile(CaptainProfile captainProfile  , MultipartFile imageFile )
+    public CaptainProfile saveProfile(CaptainProfile captainProfile ,  MultipartFile imageFile )
             throws IOException {
     
           if (imageFile != null && !imageFile.isEmpty()) {
@@ -88,7 +88,7 @@ public class CaptainService {
         return Base64.getEncoder().encodeToString(fileBytes);
     }
 
-    public CaptainProfile updateProfile(String email, CaptainProfile captainProfile ,MultipartFile imageFile)
+    public CaptainProfile updateProfile(String email, CaptainProfile captainProfile ,MultipartFile imageFile )
             throws IOException {
         Optional<CaptainProfile> existingProfile = captainProfileRepository.findByUserEmail(email);
 
@@ -108,15 +108,14 @@ public class CaptainService {
             profile.setUserEmail(captainProfile.getUserEmail());
             
             profile.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
-            if (imageFile != null && !imageFile.isEmpty()) {
-                String base64Image = convertToBase64(imageFile);
-                profile.setProfileImage(base64Image);
-                profile.setImageType(imageFile.getContentType());
-                profile.setImageSize(imageFile.getSize());
-            }
+          if (imageFile != null && !imageFile.isEmpty()) {
+    profile.setProfileImage(convertToBase64(imageFile));
+    profile.setImageType(imageFile.getContentType());
+    profile.setImageSize(imageFile.getSize());
+}
             return captainProfileRepository.save(profile);
         } else {
-            return saveProfile(captainProfile, imageFile );
+            return saveProfile(captainProfile , imageFile  );
         }
     }
 }

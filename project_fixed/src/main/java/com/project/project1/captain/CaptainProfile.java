@@ -2,6 +2,8 @@ package com.project.project1.captain;
 
 import java.time.LocalDate;
 
+import javax.annotation.processing.Generated;
+
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.Data;
@@ -9,6 +11,8 @@ import lombok.Data;
 @Document(collection = "captain_profiles")
 @Data
 public class CaptainProfile {
+
+    @Id 
     private String id;
     private String userName;
     private String userEmail;
