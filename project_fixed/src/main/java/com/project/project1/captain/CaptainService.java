@@ -87,45 +87,35 @@ public class CaptainService {
         return Base64.getEncoder().encodeToString(fileBytes);
     }
 
-  public CaptainProfile updateProfile(String email, CaptainProfile captainProfile, MultipartFile imageFile)
+    public CaptainProfile updateProfile(String email, CaptainProfile captainProfile, MultipartFile imageFile)
             throws IOException {
-        
-        // 1. Check karein ki profile pehle se hai ya nahi
         Optional<CaptainProfile> existingProfile = captainProfileRepository.findByUserEmail(email);
 
-        // 2. Captain entity mein bhi name update karein agar available ho
-        Optional<Captain> optionalCaptain = captainRepository.findByUseremail(email);
+        // Also update userName and phone_no in Captain entity
+       /* Optional<Captain> optionalCaptain = captainRepository.findByUseremail(email);
         if (optionalCaptain.isPresent()) {
             Captain captain = optionalCaptain.get();
             captain.setUserName(captainProfile.getUserName());
+            
+            captain.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
             captainRepository.save(captain);
         }
-
-        CaptainProfile profile;
-
+*/ 
         if (existingProfile.isPresent()) {
-            // Agar profile pehle se bani hai toh purani wali nikal kar update karein
-            profile = existingProfile.get();
+            CaptainProfile profile = existingProfile.get();
             profile.setUserName(captainProfile.getUserName());
             profile.setUserEmail(captainProfile.getUserEmail());
-            profile.setData_of_birth(captainProfile.getData_of_birth());
-            profile.setWhereyourwanttorider(captainProfile.getWhereyourwanttorider());
-            profile.setGender(captainProfile.getGender());
+            
+            profile.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
+            if (imageFile != null && !imageFile.isEmpty()) {
+                String base64Image = convertToBase64(imageFile);
+                profile.setProfileImage(base64Image);
+                profile.setImageType(imageFile.getContentType());
+                profile.setImageSize(imageFile.getSize());
+            }
+            return captainProfileRepository.save(profile);
         } else {
-            // Agar pehle se nahi hai toh nayi profile use karein
-            profile = captainProfile;
-            profile.setUserEmail(email);
+            return saveProfile(captainProfile, imageFile);
         }
-
-        // 3. Image handle karein (agar image aayi hai toh)
-        if (imageFile != null && !imageFile.isEmpty()) {
-            String base64Image = convertToBase64(imageFile); // Aapka helper method
-            profile.setProfileImage(base64Image);
-            profile.setImageType(imageFile.getContentType());
-            profile.setImageSize(imageFile.getSize());
-        }
-
-        // 4. Final save database mein
-        return captainProfileRepository.save(profile);
     }
 }

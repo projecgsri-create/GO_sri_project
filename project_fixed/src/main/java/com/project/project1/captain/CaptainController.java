@@ -335,11 +335,10 @@ public class CaptainController {
     }
 
     @Operation(summary = "3........Save or Update Captain Profile with Image")
-    @RequestMapping(" /captainprofile")
-    @PostMapping( consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> saveProfile(
             @RequestPart("data") welcometotherteam wt,
-            @RequestPart(value = "profileImage", required = false) MultipartFile profileImage) {
+            @RequestParam(name = "profileImage") MultipartFile profileImage) {
 
         Map<String, Object> response = new HashMap<>();
         try {
