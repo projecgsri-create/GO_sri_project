@@ -26,15 +26,18 @@ public class ControllerCaptaineVerify {
     private CaptainRepository captainRepository;
 
     @Autowired
-    private  CaptainProfile captaineProfile;
+    private CaptainProfileRepository captaineProfileRepository;
 
     @GetMapping("/saveCaptaineVerifiction")
     public RedirectView savealldata(@RequestParam("email") String email) {
         Optional<Captain> captainOpt = captainRepository.findByUseremail(email);
         Optional<DoucmentUpload> docOpt = documentServies.getLatestByEmail(email);
+        Optional<CaptainProfile> captainProfileOpt = captaineProfileRepository.findByUserEmail(email);
+        
         if (captainOpt.isPresent() && docOpt.isPresent()) {
             Captain captainData = captainOpt.get();
             DoucmentUpload doucmentUpload = docOpt.get();
+            CaptainProfile captaineProfile = captainProfileOpt.get();
             CaptoineVerifyEntity captaineverification = new CaptoineVerifyEntity();
             captaineverification.setUsername(captainData.getUserName());
             captaineverification.setMobileno(captainData.getPhone_no());

@@ -575,7 +575,7 @@ public class CaptainController {
         return buildResult(result, "Documents uploaded successfully", response);
     }
     
-     @Operation(summary = "6..... Upload Captain Documents ( RC, Insurance)")
+     @Operation(summary = "4..... Upload Captain Documents ( RC, Insurance)")
     @PostMapping(value = "/Idproof/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> uploadDocument(
             @RequestParam("useremail") String useremail,
