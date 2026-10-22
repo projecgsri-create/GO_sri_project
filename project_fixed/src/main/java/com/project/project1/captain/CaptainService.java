@@ -62,18 +62,16 @@ public class CaptainService {
         return false;
     }
 
-    public CaptainProfile saveProfile(CaptainProfile captainProfile /* , MultipartFile imageFile */)
+    public CaptainProfile saveProfile(CaptainProfile captainProfile  , MultipartFile imageFile )
             throws IOException {
-        /*
-         * if (imageFile != null && !imageFile.isEmpty()) {
-         * String base64Image = convertToBase64(imageFile);
-         * captainProfile.setProfileImage(base64Image);
-         * captainProfile.setImageType(imageFile.getContentType());
-         * captainProfile.setImageSize(imageFile.getSize());
-         * }
-         */
-
-        Optional<Captain> optionalCaptain = captainRepository.findByUseremail(captainProfile.getUserEmail());
+    
+          if (imageFile != null && !imageFile.isEmpty()) {
+          String base64Image = convertToBase64(imageFile);
+          captainProfile.setProfileImage(base64Image);
+          captainProfile.setImageType(imageFile.getContentType());
+          captainProfile.setImageSize(imageFile.getSize());
+          }
+                 Optional<Captain> optionalCaptain = captainRepository.findByUseremail(captainProfile.getUserEmail());
         if (optionalCaptain.isPresent()) {
             Captain captain = optionalCaptain.get();
             captain.setUserName(captainProfile.getUserName());
@@ -90,12 +88,12 @@ public class CaptainService {
         return Base64.getEncoder().encodeToString(fileBytes);
     }
 
-    public CaptainProfile updateProfile(String email, CaptainProfile captainProfile /*,MultipartFile imageFile*/)
+    public CaptainProfile updateProfile(String email, CaptainProfile captainProfile ,MultipartFile imageFile)
             throws IOException {
         Optional<CaptainProfile> existingProfile = captainProfileRepository.findByUserEmail(email);
 
         // Also update userName and phone_no in Captain entity
-       /* Optional<Captain> optionalCaptain = captainRepository.findByUseremail(email);
+       Optional<Captain> optionalCaptain = captainRepository.findByUseremail(email);
         if (optionalCaptain.isPresent()) {
             Captain captain = optionalCaptain.get();
             captain.setUserName(captainProfile.getUserName());
@@ -103,22 +101,22 @@ public class CaptainService {
             captain.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
             captainRepository.save(captain);
         }
-*/ 
+
         if (existingProfile.isPresent()) {
             CaptainProfile profile = existingProfile.get();
             profile.setUserName(captainProfile.getUserName());
             profile.setUserEmail(captainProfile.getUserEmail());
             
             profile.setRideType(captainProfile.getRideType() != null ? captainProfile.getRideType() : "bike");
-            /*if (imageFile != null && !imageFile.isEmpty()) {
+            if (imageFile != null && !imageFile.isEmpty()) {
                 String base64Image = convertToBase64(imageFile);
                 profile.setProfileImage(base64Image);
                 profile.setImageType(imageFile.getContentType());
                 profile.setImageSize(imageFile.getSize());
-            }*/
+            }
             return captainProfileRepository.save(profile);
         } else {
-            return saveProfile(captainProfile/*, imageFile */);
+            return saveProfile(captainProfile, imageFile );
         }
     }
 }
