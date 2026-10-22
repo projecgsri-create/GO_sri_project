@@ -319,11 +319,15 @@ public class DoucmentController {
             m.put("id", doc.getId());
             m.put("emailId", doc.getEmailId());
             m.put("uploadedAt", doc.getUploadedAt());
-            m.put("cityCanyouRide", doc.getCityCanyouRide());
-            m.put("idProofName", doc.getIdProofName());
-            m.put("rcName", doc.getRcName());
-            m.put("insuranceName", doc.getInsuranceName());
-            m.put("pollutionName", doc.getPollutionName());
+            m.put("cityCanyouRide", doc.getVechile_number());
+            m.put("idProofName1", doc.getIdProofName1());
+            m.put("idProofName2",doc.getIdProofName2());
+            m.put("rcName1", doc.getRcName1());
+            m.put("rcName2", doc.getRcName2());
+            m.put("insuranceName", doc.getInsuranceName1());
+            m.put("insuranceName2", doc.getInsuranceName2());
+            m.put("pollutionName", doc.getLicence1());
+            m.put("pollutionName2", doc.getLicence2());
             m.put("verificationStatus", doc.getVerificationStatus());
             m.put("verificationRemark", doc.getVerificationRemark());
             m.put("verifiedAt", doc.getVerifiedAt());
@@ -416,24 +420,44 @@ public class DoucmentController {
         String fileName;
         switch (type) {
             case "idproof" -> {
-                binary = doc.getIdProof();
-                contentType = doc.getIdProofType();
-                fileName = doc.getIdProofName();
+                binary = doc.getIdProof1();
+                contentType = doc.getIdProofType1();
+                fileName = doc.getIdProofName1();
             }
-            case "rc" -> {
-                binary = doc.getRc();
-                contentType = doc.getRcType();
-                fileName = doc.getRcName();
+            case "idproof2" -> {
+                binary = doc.getIdProof2();
+                contentType = doc.getIdProofType2();
+                fileName = doc.getIdProofName2();
             }
-            case "insurance" -> {
-                binary = doc.getInsurance();
-                contentType = doc.getInsuranceType();
-                fileName = doc.getInsuranceName();
+            case "rc1" -> {
+                binary = doc.getRc1();
+                contentType = doc.getRcType1();
+                fileName = doc.getRcName1();
             }
-            case "pollution" -> {
-                binary = doc.getPollution();
-                contentType = doc.getPollutionType();
-                fileName = doc.getPollutionName();
+            case "rc2" -> {
+                binary = doc.getRc2();
+                contentType = doc.getRcType2();
+                fileName = doc.getRcName2();
+            }
+            case "insurance1" -> {
+                binary = doc.getInsurance1();
+                contentType = doc.getInsuranceType1();
+                fileName = doc.getInsuranceName1();
+            }
+            case "insurance2" -> {
+                binary = doc.getInsurance2();
+                contentType = doc.getInsuranceType2();
+                fileName = doc.getInsuranceName2();
+            }
+            case "licence1" -> {
+                binary = doc.getLicence1();
+                contentType = doc.getLicenceType1();
+                fileName = doc.getLicenceName1();
+            }
+            case "licence2" -> {
+                binary = doc.getLicence2();
+                contentType = doc.getLicenceType2();
+                fileName = doc.getLicenceName2();
             }
             case "photo1" -> {
                 binary = doc.getVehiclePhoto1();

@@ -11,6 +11,8 @@ import org.springframework.web.servlet.view.RedirectView;
 import com.project.project1.document.DoucmentUpload;
 import com.project.project1.document.DocumentServies;
 import com.project.project1.captain.Captain;
+import com.project.project1.captain.CaptainProfile;
+import com.project.project1.captain.CaptainProfileRepository;
 import com.project.project1.captain.CaptainRepository;
 
 @RestController
@@ -23,6 +25,9 @@ public class ControllerCaptaineVerify {
     @Autowired
     private CaptainRepository captainRepository;
 
+    @Autowired
+    private  CaptainProfile captaineProfile;
+
     @GetMapping("/saveCaptaineVerifiction")
     public RedirectView savealldata(@RequestParam("email") String email) {
         Optional<Captain> captainOpt = captainRepository.findByUseremail(email);
@@ -34,7 +39,7 @@ public class ControllerCaptaineVerify {
             captaineverification.setUsername(captainData.getUserName());
             captaineverification.setMobileno(captainData.getPhone_no());
             captaineverification.setStatus(doucmentUpload.getVerificationStatus());
-            captaineverification.setCity(doucmentUpload.getCityCanyouRide());
+            captaineverification.setCity(captaineProfile.getWhereyourwanttorider());
             captaineverification.setEmail(email);
             if ("APPROVED".equalsIgnoreCase(doucmentUpload.getVerificationStatus()) ||
                     "Approve".equalsIgnoreCase(doucmentUpload.getVerificationStatus())) {
