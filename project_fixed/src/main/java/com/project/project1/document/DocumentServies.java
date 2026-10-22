@@ -24,27 +24,38 @@ public class DocumentServies {
     private MongoTemplate mongoTemplate;
 
     // ── Save all uploaded files ───────────────────────────────
+    private boolean isPresent(MultipartFile f) {
+        return f != null && !f.isEmpty();
+    }
+
+    // email se purana document lao, nahi hai to naya banao
+    private DoucmentUpload getOrCreate(String email) {
+        return documentRepository.findTopByEmailIdOrderByUploadedAtDesc(email.trim())
+                .orElseGet(() -> {
+                    DoucmentUpload d = new DoucmentUpload();
+                    d.setEmailId(email.trim());
+                    return d;
+                });
+    }
+
+    private void markPending(DoucmentUpload doc) {
+        doc.setUploadedAt(LocalDateTime.now());
+        doc.setVerificationStatus("PENDING");
+        doc.setVerificationRemark(null);
+        doc.setVerifiedAt(null);
+    }
+
+    // ===== API 1: documents =====
     public String SaveDocument(
-            String email,
-            String cityCanyouRide,
+            String email, String cityCanyouRide,
             MultipartFile idProof, MultipartFile rc,
-            MultipartFile insurance, MultipartFile pollution,
-            MultipartFile photo1, MultipartFile photo2,
-            MultipartFile photo3, MultipartFile photo4) throws IOException {
+            MultipartFile insurance, MultipartFile pollution) {
         try {
-            Optional<DoucmentUpload> existingOpt = documentRepository.findTopByEmailIdOrderByUploadedAtDesc(email.trim());
-            DoucmentUpload doc;
-            if (existingOpt.isPresent()) {
-                doc = existingOpt.get();
-            } else {
-                doc = new DoucmentUpload();
-                doc.setEmailId(email.trim());
+            DoucmentUpload doc = getOrCreate(email);
+
+            if (cityCanyouRide != null && !cityCanyouRide.trim().isEmpty()) {
+                doc.setCityCanyouRide(cityCanyouRide.trim());
             }
-            doc.setCityCanyouRide(cityCanyouRide != null ? cityCanyouRide.trim() : null);
-            doc.setUploadedAt(LocalDateTime.now());
-            doc.setVerificationStatus("PENDING");
-            doc.setVerificationRemark(null);
-            doc.setVerifiedAt(null);
 
             if (isPresent(idProof)) {
                 doc.setIdProof(new Binary(idProof.getBytes()));
@@ -66,6 +77,23 @@ public class DocumentServies {
                 doc.setPollutionType(pollution.getContentType());
                 doc.setPollutionName(pollution.getOriginalFilename());
             }
+
+            markPending(doc);
+            documentRepository.save(doc);
+            return "SUCCESS";
+        } catch (IOException e) {
+            return "ERROR: " + e.getMessage();
+        }
+    }
+
+    // ===== API 2: vehicle images =====
+    public String SaveImages(
+            String email,
+            MultipartFile photo1, MultipartFile photo2,
+            MultipartFile photo3, MultipartFile photo4) {
+        try {
+            DoucmentUpload doc = getOrCreate(email);
+
             if (isPresent(photo1))
                 doc.setVehiclePhoto1(new Binary(photo1.getBytes()));
             if (isPresent(photo2))
@@ -75,6 +103,7 @@ public class DocumentServies {
             if (isPresent(photo4))
                 doc.setVehiclePhoto4(new Binary(photo4.getBytes()));
 
+            markPending(doc);
             documentRepository.save(doc);
             return "SUCCESS";
         } catch (IOException e) {
@@ -143,7 +172,4 @@ public class DocumentServies {
         return documentRepository.existsByEmailId(email.trim());
     }
 
-    private boolean isPresent(MultipartFile file) {
-        return file != null && !file.isEmpty();
-    }
 }

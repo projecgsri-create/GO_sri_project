@@ -93,7 +93,10 @@ public class SecurityConfig {
 
                                                 // Captain sign-up: profile save (token abhi nahi hota)
                                                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/captainprofile")
+                                               
                                                 .permitAll()
+                                                   .requestMatchers("/document/upload", "/image/upload")
+                                                   .permitAll()
 
                                                 // ── ADMIN only ──
                                                 .requestMatchers(
@@ -129,7 +132,7 @@ public class SecurityConfig {
 
                                                 // ── CAPTAIN only ──
                                                 .requestMatchers(
-                                                                "/CaptainWallet.html", "/document/upload",
+                                                                "/CaptainWallet.html",
                                                                 "/document/status", "/api/captain/document-status",
                                                                 "/bookRide/updateStatus",
                                                                 "/api/captain/location", "/api/captain/offline",
