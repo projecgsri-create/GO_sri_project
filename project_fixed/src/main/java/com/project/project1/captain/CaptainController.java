@@ -335,26 +335,28 @@ public class CaptainController {
     }
 
     @Operation(summary = "3........Save or Update Captain Profile with Image")
-    @PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE )
+    @PostMapping(value = "/captainprofile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> saveProfile(
-          @ModelAttribute    welcometotherteam wt,
+            @ModelAttribute welcometotherteam wt,
             @RequestPart(value = "profileImage", required = false) MultipartFile profileImage)
             throws IOException {
 
         Map<String, Object> response = new HashMap<>();
 
-       // String email = currentEmailOrNull();
-       /*  if (email == null) {
-
-            response.put("status", "error");
-            response.put("message", "Unauthenticated");
-            return ResponseEntity.status(401).body(response);
-        }
-        if (captainRepository.findByUseremail(wt.getUseremail()).isEmpty()) {
-            response.put("status", "error");
-            response.put("message", "Captain not registered");
-            return ResponseEntity.status(404).body(response);
-        }*/
+        // String email = currentEmailOrNull();
+        /*
+         * if (email == null) {
+         * 
+         * response.put("status", "error");
+         * response.put("message", "Unauthenticated");
+         * return ResponseEntity.status(401).body(response);
+         * }
+         * if (captainRepository.findByUseremail(wt.getUseremail()).isEmpty()) {
+         * response.put("status", "error");
+         * response.put("message", "Captain not registered");
+         * return ResponseEntity.status(404).body(response);
+         * }
+         */
         if (captainProfileRepository.findByUserEmail(wt.getUseremail()).isPresent()) {
             response.put("status", "error");
             response.put("message", "Profile already exists.");
@@ -369,11 +371,11 @@ public class CaptainController {
         p.setGender(wt.getGender());
 
         //
-        captainService.updateProfile(wt.getUseremail(), p ,profileImage);
+        captainService.updateProfile(wt.getUseremail(), p, profileImage);
 
         response.put("status", "success");
         response.put("message", "Profile saved successfully with image!");
-        response.put("email",wt.getUseremail());
+        response.put("email", wt.getUseremail());
         return ResponseEntity.ok(response);
     }
 
@@ -544,103 +546,136 @@ public class CaptainController {
         return ResponseEntity.ok(resp);
     }
 
-   @Operation(summary = "5..... Upload Captain Documents (ID, RC, Insurance, Pollution)")
-@PostMapping(value = "/document/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-public ResponseEntity<Map<String, Object>> uploadDocument(
-        @RequestParam("useremail") String useremail,
-        @RequestParam(value = "you_want_City_ride", required = false) String youWantCityRide,
-        @RequestParam(value = "idproof", required = false) MultipartFile idProof,
-        @RequestParam(value = "RC", required = false) MultipartFile rc,
-        @RequestParam(value = "Insurance", required = false) MultipartFile insurance,
-        @RequestParam(value = "Pollution", required = false) MultipartFile pollution)
-        throws IOException {
+    @Operation(summary = "6..... Upload Captain Documents ( RC, Insurance)")
+    @PostMapping(value = "/document/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> uploadDocument(
+            @RequestParam("useremail") String useremail,
+            @RequestParam(value = "you_want_City_ride", required = false) String vechile_number,
+            @RequestParam(value = "idproof1", required = false) MultipartFile insurance1,
+            @RequestParam(value = "idproof2", required = false) MultipartFile rc1,
+            @RequestParam(value = "licence1", required = false) MultipartFile insurance2,
+            @RequestParam(value = "licence2", required = false) MultipartFile rc2)
+            throws IOException {
 
-    Map<String, Object> response = new HashMap<>();
+        Map<String, Object> response = new HashMap<>();
 
-    ResponseEntity<Map<String, Object>> authError = checkEmailExists(useremail, response);
-    if (authError != null) return authError;
+        ResponseEntity<Map<String, Object>> authError = checkEmailExists(useremail, response);
+        if (authError != null)
+            return authError;
 
-    if (!hasFile(idProof) && !hasFile(rc) && !hasFile(insurance) && !hasFile(pollution)) {
-        response.put("status", "error");
-        response.put("message", "Please upload at least one document.");
-        return ResponseEntity.badRequest().body(response);
+        if (!hasFile(insurance1) && !hasFile(insurance2) && !hasFile(rc1) && !hasFile(rc2)) {
+            response.put("status", "error");
+            response.put("message", "Please upload at least one document.");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        String result = documentServies.document_proof(
+                useremail, vechile_number, rc1, rc2, insurance1, insurance2);
+
+        return buildResult(result, "Documents uploaded successfully", response);
+    }
+    
+     @Operation(summary = "6..... Upload Captain Documents ( RC, Insurance)")
+    @PostMapping(value = "/Idproof/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> uploadDocument(
+            @RequestParam("useremail") String useremail,
+            @RequestParam(value = "idproof1", required = false) MultipartFile  IdProof1,
+            @RequestParam(value = "idproof2", required = false) MultipartFile IdProof2,
+            @RequestParam(value = "licence1", required = false) MultipartFile IdProof3,
+            @RequestParam(value = "licence2", required = false) MultipartFile IdProof4)
+            throws IOException {
+
+        Map<String, Object> response = new HashMap<>();
+
+        ResponseEntity<Map<String, Object>> authError = checkEmailExists(useremail, response);
+        if (authError != null)
+            return authError;
+
+        if (!hasFile(IdProof1) && !hasFile(IdProof2) && !hasFile(IdProof3) && !hasFile(IdProof4)) {
+            response.put("status", "error");
+            response.put("message", "Please upload at least one document.");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        String result = documentServies.Idproof_data(
+                useremail, IdProof1, IdProof2, IdProof3, IdProof4);
+
+        return buildResult(result, "IDproof  uploaded successfully", response);
     }
 
-    String result = documentServies.SaveDocument(
-            useremail, youWantCityRide, idProof, rc, insurance, pollution);
 
-    return buildResult(result, "Documents uploaded successfully", response);
-}
+    @Operation(summary = "5....... Upload Captain Vehicle Images")
+    @PostMapping(value = "/image/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> uploadImages(
+            @RequestParam("useremail") String useremail,
+            @RequestParam(value = "vical_photo1", required = false) MultipartFile photo1,
+            @RequestParam(value = "vical_photo2", required = false) MultipartFile photo2,
+            @RequestParam(value = "vical_photo3", required = false) MultipartFile photo3,
+            @RequestParam(value = "vical_photo4", required = false) MultipartFile photo4)
+            throws IOException {
 
-@Operation(summary = "4....... Upload Captain Vehicle Images")
-@PostMapping(value = "/image/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-public ResponseEntity<Map<String, Object>> uploadImages(
-        @RequestParam("useremail") String useremail,
-        @RequestParam(value = "vical_photo1", required = false) MultipartFile photo1,
-        @RequestParam(value = "vical_photo2", required = false) MultipartFile photo2,
-        @RequestParam(value = "vical_photo3", required = false) MultipartFile photo3,
-        @RequestParam(value = "vical_photo4", required = false) MultipartFile photo4)
-        throws IOException {
+        Map<String, Object> response = new HashMap<>();
 
-    Map<String, Object> response = new HashMap<>();
+        ResponseEntity<Map<String, Object>> authError = checkEmailExists(useremail, response);
+        if (authError != null)
+            return authError;
 
-    ResponseEntity<Map<String, Object>> authError = checkEmailExists(useremail, response);
-    if (authError != null) return authError;
+        if (!hasFile(photo1) && !hasFile(photo2) && !hasFile(photo3) && !hasFile(photo4)) {
+            response.put("status", "error");
+            response.put("message", "Please upload at least one image.");
+            return ResponseEntity.badRequest().body(response);
+        }
 
-    if (!hasFile(photo1) && !hasFile(photo2) && !hasFile(photo3) && !hasFile(photo4)) {
-        response.put("status", "error");
-        response.put("message", "Please upload at least one image.");
-        return ResponseEntity.badRequest().body(response);
-    }
-
-    // sirf image type allow karo
-    for (MultipartFile f : new MultipartFile[]{photo1, photo2, photo3, photo4}) {
-        if (hasFile(f)) {
-            String ct = f.getContentType();
-            if (ct == null || !ct.startsWith("image/")) {
-                response.put("status", "error");
-                response.put("message", "Only image files are allowed for vehicle photos.");
-                return ResponseEntity.badRequest().body(response);
+        // sirf image type allow karo
+        for (MultipartFile f : new MultipartFile[] { photo1, photo2, photo3, photo4 }) {
+            if (hasFile(f)) {
+                String ct = f.getContentType();
+                if (ct == null || !ct.startsWith("image/")) {
+                    response.put("status", "error");
+                    response.put("message", "Only image files are allowed for vehicle photos.");
+                    return ResponseEntity.badRequest().body(response);
+                }
             }
         }
+
+        String result = documentServies.SaveImages(useremail, photo1, photo2, photo3, photo4);
+
+        return buildResult(result, "Images uploaded successfully", response);
     }
 
-    String result = documentServies.SaveImages(useremail, photo1, photo2, photo3, photo4);
+    // ---------- helper methods (dono APIs me common) ----------
 
-    return buildResult(result, "Images uploaded successfully", response);
-}
+    private boolean hasFile(MultipartFile f) {
+        return f != null && !f.isEmpty();
+    }
 
-// ---------- helper methods (dono APIs me common) ----------
+    private ResponseEntity<Map<String, Object>> checkEmailExists(String useremail, Map<String, Object> response) {
+        if (useremail == null || useremail.trim().isEmpty()) {
+            response.put("status", "error");
+            response.put("message", "Email is required.");
+            return ResponseEntity.badRequest().body(response);
+        }
+        if (captainProfileRepository.findByUserEmail(useremail.trim()).isEmpty()) {
+            response.put("status", "error");
+            response.put("message", "Email does not exist. Please register first.");
+            return ResponseEntity.status(404).body(response);
+        }
+        return null;
+    }
 
-private boolean hasFile(MultipartFile f) {
-    return f != null && !f.isEmpty();
-}
-
-private ResponseEntity<Map<String, Object>> checkEmailExists(String useremail, Map<String, Object> response) {
-    if (useremail == null || useremail.trim().isEmpty()) {
+    private ResponseEntity<Map<String, Object>> buildResult(String result, String successMsg,
+            Map<String, Object> response) {
+        if ("SUCCESS".equals(result)) {
+            response.put("status", "success");
+            response.put("message", successMsg);
+            return ResponseEntity.ok(response);
+        }
         response.put("status", "error");
-        response.put("message", "Email is required.");
-        return ResponseEntity.badRequest().body(response);
+        response.put("message", "Upload failed: " + result);
+        return ResponseEntity.status(500).body(response);
     }
-    if (captainProfileRepository.findByUserEmail(useremail.trim()).isEmpty()) {
-        response.put("status", "error");
-        response.put("message", "Email does not exist. Please register first.");
-        return ResponseEntity.status(404).body(response);
-    }
-    return null;
-}
 
-private ResponseEntity<Map<String, Object>> buildResult(String result, String successMsg, Map<String, Object> response) {
-    if ("SUCCESS".equals(result)) {
-        response.put("status", "success");
-        response.put("message", successMsg);
-        return ResponseEntity.ok(response);
-    }
-    response.put("status", "error");
-    response.put("message", "Upload failed: " + result);
-    return ResponseEntity.status(500).body(response);
-}
- private String getLoggedInUserEmail() {
+    private String getLoggedInUserEmail() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
 
         if (auth == null || !auth.isAuthenticated() ||

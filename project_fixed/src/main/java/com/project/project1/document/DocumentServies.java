@@ -46,45 +46,86 @@ public class DocumentServies {
     }
 
     // ===== API 1: documents =====
-    public String SaveDocument(
-            String email, String cityCanyouRide,
-            MultipartFile idProof, MultipartFile rc,
-            MultipartFile insurance, MultipartFile pollution) {
-        try {
-            DoucmentUpload doc = getOrCreate(email);
+  // ===== PART 1: ID Proof + Licence =====
+public String Idproof_data(
+        String email, 
+        MultipartFile idProof1, MultipartFile idProof2,
+        MultipartFile licence1, MultipartFile licence2) {
+    try {
+        DoucmentUpload doc = getOrCreate(email);
 
-            if (cityCanyouRide != null && !cityCanyouRide.trim().isEmpty()) {
-                doc.setCityCanyouRide(cityCanyouRide.trim());
-            }
+       
 
-            if (isPresent(idProof)) {
-                doc.setIdProof(new Binary(idProof.getBytes()));
-                doc.setIdProofType(idProof.getContentType());
-                doc.setIdProofName(idProof.getOriginalFilename());
-            }
-            if (isPresent(rc)) {
-                doc.setRc(new Binary(rc.getBytes()));
-                doc.setRcType(rc.getContentType());
-                doc.setRcName(rc.getOriginalFilename());
-            }
-            if (isPresent(insurance)) {
-                doc.setInsurance(new Binary(insurance.getBytes()));
-                doc.setInsuranceType(insurance.getContentType());
-                doc.setInsuranceName(insurance.getOriginalFilename());
-            }
-            if (isPresent(pollution)) {
-                doc.setPollution(new Binary(pollution.getBytes()));
-                doc.setPollutionType(pollution.getContentType());
-                doc.setPollutionName(pollution.getOriginalFilename());
-            }
-
-            markPending(doc);
-            documentRepository.save(doc);
-            return "SUCCESS";
-        } catch (IOException e) {
-            return "ERROR: " + e.getMessage();
+        if (isPresent(idProof1)) {
+            doc.setIdProof1(new Binary(idProof1.getBytes()));
+            doc.setIdProofType1(idProof1.getContentType());
+            doc.setIdProofName1(idProof1.getOriginalFilename());
         }
+        if (isPresent(idProof2)) {
+            doc.setIdProof2(new Binary(idProof2.getBytes()));
+            doc.setIdProofType2(idProof2.getContentType());
+            doc.setIdProofName2(idProof2.getOriginalFilename());
+        }
+        if (isPresent(licence1)) {
+            doc.setLicence1(new Binary(licence1.getBytes()));
+            doc.setLicenceType1(licence1.getContentType());
+            doc.setLicenceName1(licence1.getOriginalFilename());
+        }
+        if (isPresent(licence2)) {
+            doc.setLicence2(new Binary(licence2.getBytes()));
+            doc.setLicenceType2(licence2.getContentType());
+            doc.setLicenceName2(licence2.getOriginalFilename());
+        }
+
+        markPending(doc);
+        documentRepository.save(doc);
+        return "SUCCESS";
+    } catch (IOException e) {
+        return "ERROR: " + e.getMessage();
     }
+}
+
+// ===== PART 2: RC + Insurance =====
+public String document_proof(
+        String email,
+        String vichle_number,
+        MultipartFile rc1, MultipartFile rc2,
+        MultipartFile insurance1, MultipartFile insurance2) {
+    try {
+        DoucmentUpload doc = getOrCreate(email);
+
+        if (vichle_number != null && !vichle_number.trim().isEmpty()) {
+            doc.setVechile_number(vichle_number.trim());
+        }
+
+        if (isPresent(rc1)) {
+            doc.setRc1(new Binary(rc1.getBytes()));
+            doc.setRcType1(rc1.getContentType());
+            doc.setRcName1(rc1.getOriginalFilename());
+        }
+        if (isPresent(rc2)) {
+            doc.setRc2(new Binary(rc2.getBytes()));
+            doc.setRcType2(rc2.getContentType());
+            doc.setRcName2(rc2.getOriginalFilename());
+        }
+        if (isPresent(insurance1)) {
+            doc.setInsurance1(new Binary(insurance1.getBytes()));
+            doc.setInsuranceType1(insurance1.getContentType());
+            doc.setInsuranceName1(insurance1.getOriginalFilename());
+        }
+        if (isPresent(insurance2)) {
+            doc.setInsurance2(new Binary(insurance2.getBytes()));
+            doc.setInsuranceType2(insurance2.getContentType());
+            doc.setInsuranceName2(insurance2.getOriginalFilename());
+        }
+
+        markPending(doc);
+        documentRepository.save(doc);
+        return "SUCCESS";
+    } catch (IOException e) {
+        return "ERROR: " + e.getMessage();
+    }
+}
 
     // ===== API 2: vehicle images =====
     public String SaveImages(
