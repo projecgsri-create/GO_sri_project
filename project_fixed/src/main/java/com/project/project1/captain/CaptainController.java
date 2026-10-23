@@ -358,25 +358,27 @@ public class CaptainController {
          * }
          */
         if (captainProfileRepository.findByUserEmail(wt.getUseremail()).isPresent()) {
+            CaptainProfile p = new CaptainProfile();
+            p.setUserEmail(wt.getUseremail());
+            p.setUserName(wt.getUserName());
+            p.setData_of_birth(wt.getDateOfBirth());
+            p.setWhereyourwanttorider(wt.getWhereyourwanttorider());
+            p.setGender(wt.getGender());
+
+            //
+            captainService.updateProfile(wt.getUseremail(), p, profileImage);
+
+            response.put("status", "success");
+            response.put("message", "Profile saved successfully with image!");
+            response.put("email", wt.getUseremail());
+            return ResponseEntity.ok(response);
+
+        } else {
             response.put("status", "error");
-            response.put("message", "Profile already exists.");
+            response.put("message", "Profile not exists");
             return ResponseEntity.status(403).body(response);
         }
 
-        CaptainProfile p = new CaptainProfile();
-        p.setUserEmail(wt.getUseremail());
-        p.setUserName(wt.getUserName());
-        p.setData_of_birth(wt.getDateOfBirth());
-        p.setWhereyourwanttorider(wt.getWhereyourwanttorider());
-        p.setGender(wt.getGender());
-
-        //
-        captainService.updateProfile(wt.getUseremail(), p, profileImage);
-
-        response.put("status", "success");
-        response.put("message", "Profile saved successfully with image!");
-        response.put("email", wt.getUseremail());
-        return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Captain Logout")
@@ -574,12 +576,12 @@ public class CaptainController {
 
         return buildResult(result, "Documents uploaded successfully", response);
     }
-    
-     @Operation(summary = "4..... Upload Captain Documents ( RC, Insurance)")
+
+    @Operation(summary = "4..... Upload Captain Documents ( RC, Insurance)")
     @PostMapping(value = "/Idproof/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> uploadDocument(
             @RequestParam("useremail") String useremail,
-            @RequestParam(value = "idproof1", required = false) MultipartFile  IdProof1,
+            @RequestParam(value = "idproof1", required = false) MultipartFile IdProof1,
             @RequestParam(value = "idproof2", required = false) MultipartFile IdProof2,
             @RequestParam(value = "licence1", required = false) MultipartFile IdProof3,
             @RequestParam(value = "licence2", required = false) MultipartFile IdProof4)
@@ -602,7 +604,6 @@ public class CaptainController {
 
         return buildResult(result, "IDproof  uploaded successfully", response);
     }
-
 
     @Operation(summary = "5....... Upload Captain Vehicle Images")
     @PostMapping(value = "/image/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
