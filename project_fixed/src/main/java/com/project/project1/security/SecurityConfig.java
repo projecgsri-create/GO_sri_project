@@ -97,6 +97,8 @@ public class SecurityConfig {
                                                 .permitAll()
                                                    .requestMatchers("/document/upload", "/image/upload","/Idproof/upload")
                                                    .permitAll()
+                                                   .requestMatchers(org.springframework.http.HttpMethod.POST, "/auth/refresh", "/auth/logout")
+                                                   .permitAll()
 
                                                 // ── ADMIN only ──
                                                 .requestMatchers(

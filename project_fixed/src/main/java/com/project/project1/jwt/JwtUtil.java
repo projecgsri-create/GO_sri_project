@@ -2,20 +2,28 @@ package com.project.project1.jwt;
 
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
 
 @Component
 public class JwtUtil {
 
-    // Secret key - 256 bit minimum for HS256
-    private static final String SECRET = "project1SecretKeyForJWTTokenGeneration2024!@#";
-    private static final long EXPIRATION_MS = 86400000; // 24 hours
+    @Value("${jwt.secret:project1SecretKeyForJWTTokenGeneration2024!@#}")
+    private String secret;
+
+    @Value("${jwt.access-expiration-ms:900000}")
+    private long accessExpirationMs;
+
+    public long getAccessExpirationMs() {
+        return accessExpirationMs;
+    }
 
     private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(SECRET.getBytes());
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     // Token generate karo email aur role se
@@ -24,7 +32,7 @@ public class JwtUtil {
                 .setSubject(email)
                 .claim("role", role)
                 .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_MS))
+                .setExpiration(new Date(System.currentTimeMillis() + accessExpirationMs))
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }

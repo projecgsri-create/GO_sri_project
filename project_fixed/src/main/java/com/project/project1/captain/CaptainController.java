@@ -1,6 +1,7 @@
 package com.project.project1.captain;
 
 import com.project.project1.jwt.JwtUtil;
+import com.project.project1.jwt.Refreshtoken.AuthCookieService;
 import com.project.project1.document.DocumentServies;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -34,6 +35,9 @@ public class CaptainController {
 
     @Autowired
     CaptainService captainService;
+
+    @Autowired
+    private AuthCookieService authCookieService;
 
     @Autowired
     CaptainRepository captainRepository;
@@ -239,22 +243,13 @@ public class CaptainController {
 
             captainService.updateCaptainPassword(email, password, conformpassword);
             tempCaptains.remove(email);
-            String token = jwtUtil.generateToken(email, "ROLE_CAPTAIN");
-            Cookie jwtCookie = new Cookie("jwt", token);
-            jwtCookie.setHttpOnly(true);
-            jwtCookie.setPath("/");
-            jwtCookie.setMaxAge(86400);
-            response.addCookie(jwtCookie);
-
-            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
-            expiryCookie.setHttpOnly(false);
-            expiryCookie.setPath("/");
-            expiryCookie.setMaxAge(86400);
-            response.addCookie(expiryCookie);
+            Map<String, String> t = authCookieService.issueTokens(response, email, "ROLE_CAPTAIN");
+            String token = t.get("accessToken");
 
             resp.put("status", "success");
             resp.put("message", "Password set successfully");
             resp.put("token", token);
+            resp.put("refreshToken", t.get("refreshToken"));
             resp.put("email", email);
             return ResponseEntity.ok(resp);
         } catch (Exception e) {
@@ -384,17 +379,8 @@ public class CaptainController {
     @Operation(summary = "Captain Logout")
     @GetMapping("/captainLogout")
     public ResponseEntity<Map<String, Object>> logout(HttpServletResponse response, HttpServletRequest request) {
-        Cookie jwtCookie = new Cookie("jwt", "");
-        jwtCookie.setHttpOnly(true);
-        jwtCookie.setPath("/");
-        jwtCookie.setMaxAge(0);
-        response.addCookie(jwtCookie);
-
-        Cookie expiryCookie = new Cookie("jwt_expiry", "");
-        expiryCookie.setHttpOnly(false);
-        expiryCookie.setPath("/");
-        expiryCookie.setMaxAge(0);
-        response.addCookie(expiryCookie);
+        authCookieService.revokeFromRequest(request);
+        authCookieService.clear(response);
 
         SecurityContextHolder.clearContext();
         jakarta.servlet.http.HttpSession session = request.getSession(false);
@@ -432,22 +418,13 @@ public class CaptainController {
         Map<String, Object> resp = new HashMap<>();
         boolean valid = captainService.validateCaptainCredentials(email, password);
         if (valid) {
-            String token = jwtUtil.generateToken(email, "ROLE_CAPTAIN");
-            Cookie jwtCookie = new Cookie("jwt", token);
-            jwtCookie.setHttpOnly(true);
-            jwtCookie.setPath("/");
-            jwtCookie.setMaxAge(86400);
-            response.addCookie(jwtCookie);
-
-            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
-            expiryCookie.setHttpOnly(false);
-            expiryCookie.setPath("/");
-            expiryCookie.setMaxAge(86400);
-            response.addCookie(expiryCookie);
+            Map<String, String> t = authCookieService.issueTokens(response, email, "ROLE_CAPTAIN");
+            String token = t.get("accessToken");
 
             resp.put("status", "success");
             resp.put("message", "Login successful");
             resp.put("token", token);
+            resp.put("refreshToken", t.get("refreshToken"));
             resp.put("email", email);
             return ResponseEntity.ok(resp);
         }

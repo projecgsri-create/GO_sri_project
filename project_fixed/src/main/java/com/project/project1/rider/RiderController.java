@@ -1,6 +1,7 @@
 package com.project.project1.rider;
 
 import com.project.project1.jwt.JwtUtil;
+import com.project.project1.jwt.Refreshtoken.AuthCookieService;
 import com.project.project1.rider.RiderDTO.RiderLoginDto;
 import com.project.project1.rider.RiderDTO.SendOtpDto;
 import com.project.project1.rider.RiderDTO.forgetpasswordModul.ResetPasswordDto;
@@ -35,6 +36,9 @@ public class RiderController {
 
     @Autowired
     RiderService riderService;
+
+    @Autowired
+    private AuthCookieService authCookieService;
 
     private final PasswordEncoder encode;
 
@@ -181,7 +185,7 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
         }
     }
 
-    @Operation(summary = "4......Login Page Info")
+  /*  @Operation(summary = "4......Login Page Info")
     @GetMapping("/riderLogin")
     public ResponseEntity<Map<String, Object>> showLoginPage(
             @RequestParam(required = false) String error,
@@ -194,9 +198,9 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
             resp.put("success", success);
         resp.put("message", "Rider login endpoint");
         return ResponseEntity.ok(resp);
-    }
+    }*/
 
-    @Operation(summary = "4.1........Login karo")
+     @Operation(summary = "4.1........Login karo")
     @PostMapping("/riderLogin")
     public ResponseEntity<Map<String, Object>> loginRider(
             @RequestBody RiderLoginDto user_login_deatail,
@@ -207,22 +211,13 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
         String password = user_login_deatail.getPassword();
         RiderEntity rider = riderService.loginUser(email, password);
         if (rider != null) {
-            String token = jwtUtil.generateToken(email, "ROLE_RIDER");
-            Cookie jwtCookie = new Cookie("jwt", token);
-            jwtCookie.setHttpOnly(true);
-            jwtCookie.setPath("/");
-            jwtCookie.setMaxAge(86400);
-            response.addCookie(jwtCookie);
-
-            Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
-            expiryCookie.setHttpOnly(false);
-            expiryCookie.setPath("/");
-            expiryCookie.setMaxAge(86400);
-            response.addCookie(expiryCookie);
+            Map<String, String> t = authCookieService.issueTokens(response, email, "ROLE_RIDER");
+            String token = t.get("accessToken");
             resp.put("redirect", "homepage");
             resp.put("status", "success");
             resp.put("message", "Login successful");
             resp.put("token", token);
+            resp.put("refreshToken", t.get("refreshToken"));
             resp.put("email", email);
             return ResponseEntity.ok(resp);
         }
@@ -230,6 +225,54 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
         resp.put("message", "invalidCredentials");
         return ResponseEntity.badRequest().body(resp);
     }
+    @Operation(summary = "4......Login Page Info (already login ho to homepage redirect)")
+@GetMapping("/riderLogin")
+public ResponseEntity<Map<String, Object>> showLoginPage(
+        @RequestParam(required = false) String error,
+        @RequestParam(required = false) String success,
+        HttpServletRequest request) {
+
+    Map<String, Object> resp = new HashMap<>();
+
+    // ---- token check ----
+    String token = extractToken(request);
+    if (token != null && jwtUtil.validateToken(token)) {
+        String role = jwtUtil.extractRole(token);
+        String email = jwtUtil.extractEmail(token);
+
+        // role RIDER ho aur rider DB me abhi bhi exist karta ho
+        if ("ROLE_RIDER".equals(role) && riderRepository.findByUseremail(email).isPresent()) {
+            resp.put("status", "success");
+            resp.put("loggedIn", true);
+            resp.put("redirect", "homepage");
+            resp.put("email", email);
+            resp.put("token",token);
+            resp.put("message", "Already logged in");
+            return ResponseEntity.ok(resp);
+        }
+    }
+
+    // ---- login nahi hai: pehle jaisa hi ----
+    resp.put("status", "success");
+    resp.put("loggedIn", false);
+    if (error != null) resp.put("error", error);
+    if (success != null) resp.put("success", success);
+    resp.put("message", "Rider login endpoint");
+    return ResponseEntity.ok(resp);
+}
+
+// cookie "jwt" pehle, phir Authorization: Bearer header
+private String extractToken(HttpServletRequest request) {
+    jakarta.servlet.http.Cookie[] cookies = request.getCookies();
+    if (cookies != null) {
+        for (jakarta.servlet.http.Cookie c : cookies) {
+            if ("jwt".equals(c.getName())) return c.getValue();
+        }
+    }
+    String h = request.getHeader("Authorization");
+    if (h != null && h.startsWith("Bearer ")) return h.substring(7);
+    return null;
+}
 
     @Operation(summary = "Resend Rider OTP")
     @GetMapping("/rider/resendOtp")
@@ -330,22 +373,13 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
             RiderEntity updatedRider = riderService.updatePassword(email, password, confirmPassword);
             if (updatedRider != null) {
                 tempRiders.remove(email);
-                String token = jwtUtil.generateToken(email, "ROLE_RIDER");
-                Cookie jwtCookie = new Cookie("jwt", token);
-                jwtCookie.setHttpOnly(true);
-                jwtCookie.setPath("/");
-                jwtCookie.setMaxAge(86400);
-                response.addCookie(jwtCookie);
-
-                Cookie expiryCookie = new Cookie("jwt_expiry", String.valueOf(System.currentTimeMillis() + 86400000));
-                expiryCookie.setHttpOnly(false);
-                expiryCookie.setPath("/");
-                expiryCookie.setMaxAge(86400);
-                response.addCookie(expiryCookie);
+                Map<String, String> t = authCookieService.issueTokens(response, email, "ROLE_RIDER");
+                String token = t.get("accessToken");
 
                 resp.put("status", "success");
                 resp.put("message", "Password set successfully");
                 resp.put("token", token);
+                resp.put("refreshToken", t.get("refreshToken"));
                 resp.put("email", email);
                 return ResponseEntity.ok(resp);
             }
@@ -363,17 +397,8 @@ public ResponseEntity<Map<String, Object>> verifyOtpONsecondpage(@Valid @Request
     @Operation(summary = "Logout karo")
     @GetMapping("/riderLogout")
     public ResponseEntity<Map<String, Object>> logout(HttpServletResponse response, HttpServletRequest request) {
-        Cookie jwtCookie = new Cookie("jwt", "");
-        jwtCookie.setHttpOnly(true);
-        jwtCookie.setPath("/");
-        jwtCookie.setMaxAge(0);
-        response.addCookie(jwtCookie);
-
-        Cookie expiryCookie = new Cookie("jwt_expiry", "");
-        expiryCookie.setHttpOnly(false);
-        expiryCookie.setPath("/");
-        expiryCookie.setMaxAge(0);
-        response.addCookie(expiryCookie);
+        authCookieService.revokeFromRequest(request);
+        authCookieService.clear(response);
 
         SecurityContextHolder.clearContext();
         jakarta.servlet.http.HttpSession session = request.getSession(false);

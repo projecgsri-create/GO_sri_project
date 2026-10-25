@@ -27,7 +27,9 @@ public class JwtFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path.startsWith("/css/") ||
+        return path.equals("/auth/refresh") ||
+               path.equals("/auth/logout") ||
+               path.startsWith("/css/") ||
                path.startsWith("/js/") ||
                path.startsWith("/images/") ||
                path.startsWith("/swagger-ui/") ||
@@ -98,13 +100,24 @@ public class JwtFilter extends OncePerRequestFilter {
                 auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(auth);
             }
-        } else if (token != null && !jwtUtil.validateToken(token)) {
-            // Token present hai par invalid/expired hai — seedha 401 JSON bhejo
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json");
-            response.getWriter().write("{\"status\":\"error\",\"error\":\"Unauthorized\",\"message\":\"JWT token expired or invalid. Please login again.\"}");
-            return;
-        }
+        } else if (token != null) {
+    String path = request.getRequestURI();
+    boolean isLoginPage = path.equals("/riderLogin") || path.equals("/login/captain");
+
+    if (isLoginPage) {
+        // purani/expired cookie hata do aur request ko aage jaane do
+        Cookie dead = new Cookie("jwt", "");
+        dead.setPath("/");
+        dead.setHttpOnly(true);
+        dead.setMaxAge(0);
+        response.addCookie(dead);
+    } else {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        response.getWriter().write("{\"status\":\"error\",\"code\":\"TOKEN_EXPIRED\",\"error\":\"Unauthorized\",\"message\":\"Access token expired. Please refresh.\"}");
+        return;
+    }
+}
 
         filterChain.doFilter(request, response);
     }
