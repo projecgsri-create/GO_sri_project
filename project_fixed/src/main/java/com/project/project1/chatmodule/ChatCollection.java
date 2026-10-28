@@ -1,11 +1,15 @@
 package com.project.project1.chatmodule;
 
-
+import java.time.LocalDateTime;
+import java.util.Date;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
-import java.time.LocalDateTime;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.Data;
 
 /** Ek chat message (MongoDB collection: chat_messages). Har message ek ride se juda hota hai. */
@@ -19,7 +23,13 @@ public class ChatCollection {
     private String senderEmail;
     private String senderRole;     // "RIDER" ya "CAPTAIN"
     private String receiverEmail;
-    private String content;
+    private String code;           // preset message ka code (jaise "REACHED"); free-text me null
+    private String content;        // screen par dikhne wala text
     private LocalDateTime timestamp;
     private boolean read = false;
+
+    /** MongoDB TTL: is time ke baad message apne aap delete ho jata hai (storage control). */
+    @JsonIgnore
+    @Indexed(expireAfterSeconds = 0)
+    private Date expiresAt;
 }

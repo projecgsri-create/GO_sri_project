@@ -96,13 +96,26 @@
       </div>
 
       <div class="form-group" style="margin-top: 15px;">
-        <label for="chatInput">Message:</label>
-        <textarea id="chatInput" rows="2" placeholder="Type message (e.g. 'I am at the pickup location')..."></textarea>
+        <label>Quick Messages (apne role ke liye):</label>
+        <div id="quickBox" class="btn-row">
+          <span style="color: var(--muted); font-size: 0.85rem;">Ride ID daalo, phir "Load Quick Messages" dabao.</span>
+        </div>
       </div>
 
       <div class="btn-row">
-        <button id="btnSendWs" class="btn-primary" onclick="sendMessageWs()" disabled>Send via WebSocket</button>
-        <button id="btnSendRest" class="btn-secondary" onclick="sendMessageRest()">Send via REST</button>
+        <button class="btn-secondary" onclick="loadQuickMessages()">Load Quick Messages</button>
+      </div>
+
+      <!-- Free typing: sirf tab dikhta hai jab server par chat.allow-free-text=true ho -->
+      <div id="freeTextBox" style="display: none; margin-top: 15px;">
+        <div class="form-group">
+          <label for="chatInput">Message (free text):</label>
+          <textarea id="chatInput" rows="2" placeholder="Type message..."></textarea>
+        </div>
+        <div class="btn-row">
+          <button id="btnSendWs" class="btn-primary" onclick="sendMessageWs()" disabled>Send via WebSocket</button>
+          <button id="btnSendRest" class="btn-secondary" onclick="sendMessageRest()">Send via REST</button>
+        </div>
       </div>
     </div>
 
@@ -151,6 +164,7 @@
         return;
       }
 
+      setCurrentUserFromToken(token);
       log(`Connecting to SockJS endpoint: ${endpoint}...`);
       const socket = new SockJS(endpoint);
       stompClient = Stomp.over(socket);
@@ -229,8 +243,9 @@
         box.innerHTML = "";
       }
       const el = document.createElement("div");
-      const isSent = (msg.senderEmail && currentUserEmail && msg.senderEmail.toLowerCase() === currentUserEmail.toLowerCase())
-                      || msg.senderRole === "RIDER"; // fallback styling
+      const isSent = currentUserEmail
+                      ? (msg.senderEmail && msg.senderEmail.toLowerCase() === currentUserEmail.toLowerCase())
+                      : msg.senderRole === "RIDER"; // token se email na mile to fallback styling
       el.className = "msg " + (isSent ? "msg-sent" : "msg-received");
       el.innerHTML = `
         <div><strong>${msg.senderRole || 'USER'}:</strong> ${escapeHtml(msg.content)}</div>
@@ -284,6 +299,84 @@
         if (res.ok) {
           log("Message sent via REST: " + JSON.stringify(data), "success");
           document.getElementById("chatInput").value = "";
+        } else {
+          log("REST Send Error: " + (data.error || JSON.stringify(data)), "error");
+        }
+      } catch (err) {
+        log("REST Send Network Error: " + err.message, "error");
+      }
+    }
+
+    // JWT ke payload se email nikaalo (sirf sent/received styling ke liye)
+    function setCurrentUserFromToken(token) {
+      try {
+        const clean = token.startsWith("Bearer ") ? token.substring(7) : token;
+        const payload = JSON.parse(atob(clean.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        currentUserEmail = payload.sub || payload.email || "";
+      } catch (e) {
+        currentUserEmail = "";
+      }
+    }
+
+    // Server se is ride ke liye allowed preset messages lao aur buttons banao
+    async function loadQuickMessages() {
+      const rideId = document.getElementById("rideId").value.trim();
+      const token = document.getElementById("jwtToken").value.trim();
+      if (!rideId || !token) {
+        alert("Please enter Ride ID and JWT Token.");
+        return;
+      }
+      setCurrentUserFromToken(token);
+      const cleanToken = token.startsWith("Bearer ") ? token.substring(7) : token;
+      try {
+        const res = await fetch(`/api/chat/${rideId}/quick-messages`, {
+          headers: { "Authorization": "Bearer " + cleanToken }
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          log("Quick messages error: " + (data.error || JSON.stringify(data)), "error");
+          return;
+        }
+        const box = document.getElementById("quickBox");
+        box.innerHTML = "";
+        data.messages.forEach(m => {
+          const b = document.createElement("button");
+          b.className = "btn-secondary";
+          b.title = m.hi;
+          b.innerText = m.en;
+          b.onclick = () => sendQuick(m.code);
+          box.appendChild(b);
+        });
+        document.getElementById("freeTextBox").style.display = data.allowFreeText ? "block" : "none";
+        log(`Loaded ${data.messages.length} quick messages (free text: ${data.allowFreeText}).`, "success");
+      } catch (err) {
+        log("Failed to load quick messages: " + err.message, "error");
+      }
+    }
+
+    // Preset message bhejo: WebSocket chal raha ho to WS se, nahi to REST se
+    async function sendQuick(code) {
+      const rideId = document.getElementById("rideId").value.trim();
+      const token = document.getElementById("jwtToken").value.trim();
+      if (!rideId) { alert("Ride ID required."); return; }
+      if (stompClient && stompClient.connected) {
+        const payload = { rideId: rideId, code: code };
+        stompClient.send("/app/chat.send", {}, JSON.stringify(payload));
+        log("Sent quick message to /app/chat.send: " + JSON.stringify(payload));
+        return;
+      }
+      if (!token) { alert("JWT Token required."); return; }
+      const cleanToken = token.startsWith("Bearer ") ? token.substring(7) : token;
+      try {
+        const res = await fetch("/api/chat/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cleanToken },
+          body: JSON.stringify({ rideId, code })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          log("Quick message sent via REST: " + JSON.stringify(data), "success");
+          appendChatMessage(data);
         } else {
           log("REST Send Error: " + (data.error || JSON.stringify(data)), "error");
         }
