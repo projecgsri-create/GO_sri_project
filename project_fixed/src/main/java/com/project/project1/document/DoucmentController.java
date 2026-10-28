@@ -111,6 +111,10 @@ public class DoucmentController {
     // ═══════════════════════════════════════════════════════════
     @Hidden
     @GetMapping("/uploads/metadata")
+   @Operation(
+        summary = "get the meta data of captaine ",
+        description = "Captain ka meta data " )
+        
     public String viewMetadata(HttpServletRequest request, Model model) {
 
         // ── Admin check (Spring Security session) ──

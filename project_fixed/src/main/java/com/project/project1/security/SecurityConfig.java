@@ -213,6 +213,9 @@ public class SecurityConfig {
                                                                 "/api/flutter/captain/verify-otp",
                                                                 "/api/flutter/captain/set-password",
 
+                                                                // Admin login
+                                                                "/admin/login", "/admin-login", "/admin-login.html",
+
                                                                 // Static resources & Test pages
                                                                 "/css/**", "/js/**", "/images/**", "/error",
                                                                 "/chat-test.html",
@@ -227,10 +230,7 @@ public class SecurityConfig {
                                                                 // Actuator & Spring Boot Admin GUI Dashboard
                                                                 "/actuator/**", "/assets/**", "/instances/**",
                                                                 "/applications/**", "/wallboard/**", "/admin/**",
-                                                                "/admin",
-
-                                                                // Admin login
-                                                                "/admin-login.html", "/admin-login")
+                                                                "/admin")
                                                 .permitAll()
 
                                                 .anyRequest().authenticated());

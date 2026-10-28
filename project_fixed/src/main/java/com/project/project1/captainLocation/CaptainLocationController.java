@@ -9,15 +9,23 @@ import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.project.project1.BookRideSendNotification.BookRideService;
 
-@Controller
+@RestController
+@Tag(name = "Captain Location APIs", description = "Captain ki location, nearby/available captains aur ride matching ke endpoints")
 public class CaptainLocationController {
 
-    @Autowired private CaptainLocationService captainLocationService;
-    @Autowired private RideMatchingAlgorithmService rideMatchingAlgorithmService;
-    @Autowired private BookRideService bookRideService;
+    @Autowired
+    private CaptainLocationService captainLocationService;
+    @Autowired
+    private RideMatchingAlgorithmService rideMatchingAlgorithmService;
+    @Autowired
+    private BookRideService bookRideService;
 
     @MessageMapping("/captain/location")
     public void receiveCaptainLocationWS(@Payload Map<String, Object> payload,
@@ -42,6 +50,7 @@ public class CaptainLocationController {
     }
 
     @PostMapping("/api/captain/location")
+    @Operation (summary = "captaine status",  description=" Captaine ka status btnata hai ki offline hai kya online hai")
     public ResponseEntity<?> updateCaptainLocation(
             @RequestParam double lat, @RequestParam double lng,
             @RequestParam(required = false, defaultValue = "ONLINE") String status) {
@@ -56,6 +65,7 @@ public class CaptainLocationController {
     }
 
     @GetMapping("/api/captains/nearby")
+    @Operation(summary = "get the nearby captains", description = "get the nearby captation ")
     public ResponseEntity<?> getNearbyCaptains(
             @RequestParam double lat, @RequestParam double lng,
             @RequestParam(defaultValue = "2") double radiusKm,
