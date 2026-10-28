@@ -51,16 +51,30 @@ public class BookRideService {
                         "status", newStatus.toUpperCase(),
                         "timestamp", System.currentTimeMillis()
                     );
-                    messagingTemplate.convertAndSend("/topic/rider/notifications", payload);
+                    String riderEmail = booking.getRiderEmail().toLowerCase().trim();
+                    messagingTemplate.convertAndSendToUser(riderEmail, "/queue/notifications", payload);
                 }
             }
         } catch (Exception ex) {
-            System.err.println("Failed to broadcast rider notification via WebSocket: " + ex.getMessage());
+            System.err.println("Failed to send rider notification via WebSocket: " + ex.getMessage());
         }
     }
 
     public BookRideEntity BookRide(BookRideEntity bookRideEntity) {
-        return bookRideRepository.save(bookRideEntity);
+        BookRideEntity saved = bookRideRepository.save(bookRideEntity);
+        notifyCaptainNewRideRequest(saved);
+        return saved;
+    }
+
+    private void notifyCaptainNewRideRequest(BookRideEntity booking) {
+        try {
+            if (messagingTemplate != null && booking != null && booking.getCaptainEmail() != null && !booking.getCaptainEmail().isBlank()) {
+                String captainEmail = booking.getCaptainEmail().toLowerCase().trim();
+                messagingTemplate.convertAndSendToUser(captainEmail, "/queue/ride-requests", booking);
+            }
+        } catch (Exception ex) {
+            System.err.println("Failed to send ride request to captain via WebSocket: " + ex.getMessage());
+        }
     }
 
     public List<BookRideEntity> getAllBookRide() {

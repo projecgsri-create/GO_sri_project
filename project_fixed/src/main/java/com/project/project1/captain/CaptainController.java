@@ -71,45 +71,91 @@ public class CaptainController {
     @PostMapping("/SendOTPonemail")
     public ResponseEntity<Map<String, Object>> sendotp(@RequestBody firstSendOTP send) {
         Map<String, Object> response = new HashMap<>();
-        String email = send.getEmail();
+        if (send == null || send.getEmail() == null || send.getEmail().trim().isEmpty()) {
+            response.put("status", "error");
+            response.put("message", "Email is required");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        String rawEmail = send.getEmail().trim();
+        String cleanEmail = rawEmail.toLowerCase();
         String otp = generateOtp();
 
-        storeOTP.put(email, otp);
-        emailService.sendEmail(email, "OTP Verification - Project", "Your OTP is: " + otp);
+        storeOTP.put(cleanEmail, otp);
+        storeOTP.put(rawEmail, otp);
+
+        emailService.sendEmail(cleanEmail, "OTP Verification - Project", "Your OTP is: " + otp);
+
+        boolean isRegistered = captainRepository.findByUseremail(cleanEmail).isPresent()
+                || captainProfileRepository.findByUserEmail(cleanEmail).isPresent()
+                || captainRepository.findByUseremail(rawEmail).isPresent()
+                || captainProfileRepository.findByUserEmail(rawEmail).isPresent();
+
         response.put("status", "success");
         response.put("message", "OTP sent");
-        response.put("email", email);
+        response.put("email", cleanEmail);
         response.put("otp", otp);
+        response.put("alreadyRegistered", isRegistered);
         return ResponseEntity.ok(response);
-
     }
 
     @Operation(summary = "2...... verify the OPT that right or not ")
     @PostMapping("/verifyOTP")
-    public ResponseEntity verifyOTP(@RequestBody VerifyOTP verify) {
+    public ResponseEntity<Map<String, Object>> verifyOTP(@RequestBody VerifyOTP verify, HttpServletResponse httpServletResponse) {
         Map<String, Object> response = new HashMap<>();
-        String email = verify.getEmail();
-        String otp = verify.getOTP();
-        String savedOtp = storeOTP.get(email);
+        if (verify == null || verify.getEmail() == null || verify.getOTP() == null) {
+            response.put("status", "error");
+            response.put("message", "Email and OTP are required");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        String rawEmail = verify.getEmail().trim();
+        String cleanEmail = rawEmail.toLowerCase();
+        String otp = verify.getOTP().trim();
+
+        String savedOtp = storeOTP.get(cleanEmail);
+        if (savedOtp == null) {
+            savedOtp = storeOTP.get(rawEmail);
+        }
+
         if (savedOtp != null && savedOtp.equals(otp)) {
-            CaptainProfile data = new CaptainProfile();
-            if (!email.equals(captainProfileRepository.findByUserEmail(email))) {
-                data.setUserEmail(email);
-                captainProfileRepository.save(data);
-                storeOTP.remove(email);
-                response.put("status", "success");
-                response.put("message", "OTP verified successfully");
-                response.put("email", email);
-                return ResponseEntity.ok(response);
-            } else {
-                // captainProfileRepository.save(data);
-                storeOTP.remove(email);
+            storeOTP.remove(cleanEmail);
+            storeOTP.remove(rawEmail);
+
+            boolean isRegistered = captainRepository.findByUseremail(cleanEmail).isPresent()
+                    || captainProfileRepository.findByUserEmail(cleanEmail).isPresent()
+                    || captainRepository.findByUseremail(rawEmail).isPresent()
+                    || captainProfileRepository.findByUserEmail(rawEmail).isPresent();
+
+            if (isRegistered) {
+                // Email is already registered: issue JWT access token, refresh token, set cookies, and provide redirect URL
+                Map<String, String> tokens = authCookieService.issueTokens(httpServletResponse, cleanEmail, "ROLE_CAPTAIN");
+                String accessToken = tokens.get("accessToken");
+                String refreshToken = tokens.get("refreshToken");
+
                 response.put("status", "success");
                 response.put("message", "already register");
-                response.put("email", email);
+                response.put("alreadyRegistered", true);
+                response.put("redirectUrl", "/captain_homepage.html");
+                response.put("token", accessToken);
+                response.put("refreshToken", refreshToken);
+                response.put("email", cleanEmail);
+                return ResponseEntity.ok(response);
+            } else {
+                // New registration: create initial profile record
+                CaptainProfile data = new CaptainProfile();
+                data.setUserEmail(cleanEmail);
+                captainProfileRepository.save(data);
+
+                response.put("status", "success");
+                response.put("message", "OTP verified successfully");
+                response.put("alreadyRegistered", false);
+                response.put("redirectUrl", "/captainsetpassword?email=" + cleanEmail);
+                response.put("email", cleanEmail);
                 return ResponseEntity.ok(response);
             }
         }
+
         response.put("status", "error");
         response.put("message", "invalidOtp");
         return ResponseEntity.badRequest().body(response);

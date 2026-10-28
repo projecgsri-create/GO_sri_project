@@ -37,11 +37,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         te.setThreadNamePrefix("ws-heartbeat-thread-");
         te.initialize();
 
-        config.enableSimpleBroker("/topic")
+        config.enableSimpleBroker("/topic", "/queue")
                 .setHeartbeatValue(new long[]{5000, 5000})
                 .setTaskScheduler(te);
 
         config.setApplicationDestinationPrefixes("/app");
+        config.setUserDestinationPrefix("/user");
     }
 
     @Override
@@ -50,6 +51,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 .setAllowedOriginPatterns("*")
                 .withSockJS();
         registry.addEndpoint("/ws/general")
+                .setAllowedOriginPatterns("*")
+                .withSockJS();
+        registry.addEndpoint("/ws/chat")
                 .setAllowedOriginPatterns("*")
                 .withSockJS();
     }
@@ -81,7 +85,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     }
 
                     if (token != null && jwtUtil.validateToken(token)) {
-                        String email = jwtUtil.extractEmail(token);
+                        String rawEmail = jwtUtil.extractEmail(token);
+                        String email = rawEmail != null ? rawEmail.toLowerCase().trim() : null;
                         String role = jwtUtil.extractRole(token);
                         List<GrantedAuthority> authorities = new ArrayList<>();
                         if (role != null && !role.trim().isEmpty()) {
@@ -96,7 +101,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 } else if (accessor != null && accessor.getUser() == null && accessor.getSessionAttributes() != null) {
                     String email = (String) accessor.getSessionAttributes().get("email");
                     if (email != null) {
-                        accessor.setUser(new UsernamePasswordAuthenticationToken(email, null, java.util.Collections.emptyList()));
+                        accessor.setUser(new UsernamePasswordAuthenticationToken(email.toLowerCase().trim(), null, java.util.Collections.emptyList()));
                     }
                 }
                 return message;

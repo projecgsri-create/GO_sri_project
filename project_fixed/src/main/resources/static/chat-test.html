@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go-Sri Chat & Ride WebSocket Test Console</title>
+  <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px; min-height: 100vh; }
+    .container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); }
+    h1 { font-size: 1.5rem; margin-bottom: 8px; color: #60a5fa; }
+    h2 { font-size: 1.15rem; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; color: #cbd5e1; }
+    .status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; margin-bottom: 15px; }
+    .status-disconnected { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .status-connected { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .status-disconnected .dot { background: var(--danger); }
+    .status-connected .dot { background: var(--success); }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; margin-bottom: 5px; color: var(--muted); font-weight: 500; }
+    input, textarea { width: 100%; padding: 10px 12px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.9rem; }
+    input:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    button { padding: 9px 16px; border-radius: 8px; border: none; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-secondary { background: #334155; color: white; }
+    .btn-secondary:hover { background: #475569; }
+    .chat-box { height: 260px; overflow-y: auto; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+    .msg { max-width: 80%; padding: 8px 12px; border-radius: 10px; font-size: 0.9rem; line-height: 1.4; }
+    .msg-sent { align-self: flex-end; background: #1e40af; color: #eff6ff; }
+    .msg-received { align-self: flex-start; background: #334155; color: #f8fafc; }
+    .msg-meta { font-size: 0.72rem; opacity: 0.7; margin-top: 4px; text-align: right; }
+    .log-box { height: 260px; overflow-y: auto; background: #090d16; border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 0.8rem; color: #38bdf8; display: flex; flex-direction: column; gap: 6px; }
+    .log-entry { border-bottom: 1px solid #1e293b; padding-bottom: 4px; word-break: break-all; }
+    .log-error { color: #f87171; }
+    .log-success { color: #4ade80; }
+    .log-warn { color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div style="max-width: 1200px; margin: 0 auto 20px;">
+    <h1>Go-Sri WebSocket & Chat Test Console</h1>
+    <p style="color: var(--muted); font-size: 0.9rem;">Test /ws/general STOMP connection, private notifications, and ride chat in real-time.</p>
+  </div>
+
+  <div class="container">
+    <!-- Left Column: Connection & Controls -->
+    <div class="card">
+      <h2>1. WebSocket Connection</h2>
+      <div id="statusBadge" class="status-badge status-disconnected">
+        <span class="dot"></span> <span id="statusText">Disconnected</span>
+      </div>
+
+      <div class="form-group">
+        <label for="jwtToken">JWT Token (Bearer):</label>
+        <textarea id="jwtToken" rows="3" placeholder="Paste rider or captain JWT token here..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="endpoint">STOMP Endpoint:</label>
+        <input id="endpoint" type="text" value="/ws/general" />
+      </div>
+
+      <div class="btn-row">
+        <button id="btnConnect" class="btn-primary" onclick="connectWebSocket()">Connect</button>
+        <button id="btnDisconnect" class="btn-danger" onclick="disconnectWebSocket()" disabled>Disconnect</button>
+      </div>
+
+      <h2 style="margin-top: 25px;">2. Ride & Chat Controls</h2>
+      <div class="form-group">
+        <label for="rideId">Active Ride ID (Required):</label>
+        <input id="rideId" type="text" placeholder="e.g. 67bf589d892a0142..." />
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="loadChatHistory()">Load History (REST)</button>
+        <button class="btn-secondary" onclick="markChatRead()">Mark as Read (REST)</button>
+      </div>
+
+      <div class="form-group" style="margin-top: 15px;">
+        <label for="chatInput">Message:</label>
+        <textarea id="chatInput" rows="2" placeholder="Type message (e.g. 'I am at the pickup location')..."></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnSendWs" class="btn-primary" onclick="sendMessageWs()" disabled>Send via WebSocket</button>
+        <button id="btnSendRest" class="btn-secondary" onclick="sendMessageRest()">Send via REST</button>
+      </div>
+    </div>
+
+    <!-- Right Column: Chat Box & Live Notifications -->
+    <div class="card">
+      <h2>3. Active Chat Window</h2>
+      <div id="chatBox" class="chat-box">
+        <div style="color: var(--muted); text-align: center; margin: auto; font-size: 0.85rem;">
+          Connect and enter Ride ID to view or exchange messages.
+        </div>
+      </div>
+
+      <h2>4. Live Subscribed Events Log</h2>
+      <div style="font-size: 0.78rem; color: var(--muted); margin-bottom: 6px;">
+        Listening: <code>/user/queue/chat</code>, <code>/user/queue/notifications</code>, <code>/user/queue/ride-requests</code>, <code>/user/queue/errors</code>
+      </div>
+      <div id="logBox" class="log-box"></div>
+      <button class="btn-secondary" style="margin-top: 10px; width: 100%;" onclick="clearLogs()">Clear Log Console</button>
+    </div>
+  </div>
+
+  <script>
+    let stompClient = null;
+    let currentUserEmail = "";
+
+    function log(msg, type = "info") {
+      const box = document.getElementById("logBox");
+      const entry = document.createElement("div");
+      entry.className = "log-entry" + (type === "error" ? " log-error" : type === "success" ? " log-success" : type === "warn" ? " log-warn" : "");
+      const time = new Date().toLocaleTimeString();
+      entry.innerText = `[${time}] ${msg}`;
+      box.appendChild(entry);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearLogs() {
+      document.getElementById("logBox").innerHTML = "";
+    }
+
+    function connectWebSocket() {
+      const token = document.getElementById("jwtToken").value.trim();
+      const endpoint = document.getElementById("endpoint").value.trim() || "/ws/general";
+
+      if (!token) {
+        alert("Please paste a valid JWT Token first.");
+        return;
+      }
+
+      log(`Connecting to SockJS endpoint: ${endpoint}...`);
+      const socket = new SockJS(endpoint);
+      stompClient = Stomp.over(socket);
+      stompClient.debug = function(str) {
+        // Suppress noisy heartbeat pings from console
+        if (!str.includes("PING") && !str.includes("PONG")) {
+          // log(str);
+        }
+      };
+
+      const cleanToken = token.startsWith("Bearer ") ? token.substring(7) : token;
+      const headers = {
+        'Authorization': 'Bearer ' + cleanToken
+      };
+
+      stompClient.connect(headers, function(frame) {
+        log("Connected successfully! STOMP Session active.", "success");
+        document.getElementById("statusBadge").className = "status-badge status-connected";
+        document.getElementById("statusText").innerText = "Connected";
+        document.getElementById("btnConnect").disabled = true;
+        document.getElementById("btnDisconnect").disabled = false;
+        document.getElementById("btnSendWs").disabled = false;
+
+        // 1. Subscribe to Chat messages
+        stompClient.subscribe("/user/queue/chat", function(message) {
+          log("Incoming Chat Message: " + message.body, "success");
+          try {
+            const data = JSON.parse(message.body);
+            appendChatMessage(data);
+          } catch (e) {
+            log("Parse error: " + e.message, "error");
+          }
+        });
+
+        // 2. Subscribe to Rider ride status notifications
+        stompClient.subscribe("/user/queue/notifications", function(message) {
+          log("Rider Status Update: " + message.body, "warn");
+          alert("Ride Status Update: " + message.body);
+        });
+
+        // 3. Subscribe to Captain ride requests
+        stompClient.subscribe("/user/queue/ride-requests", function(message) {
+          log("Captain New Ride Request: " + message.body, "warn");
+          alert("New Ride Request Received: " + message.body);
+        });
+
+        // 4. Subscribe to Errors
+        stompClient.subscribe("/user/queue/errors", function(message) {
+          log("Error received: " + message.body, "error");
+          alert("Chat Error: " + message.body);
+        });
+
+      }, function(error) {
+        log("Connection error: " + error, "error");
+        disconnectWebSocket();
+      });
+    }
+
+    function disconnectWebSocket() {
+      if (stompClient !== null) {
+        stompClient.disconnect(function() {
+          log("Disconnected from STOMP server.");
+        });
+        stompClient = null;
+      }
+      document.getElementById("statusBadge").className = "status-badge status-disconnected";
+      document.getElementById("statusText").innerText = "Disconnected";
+      document.getElementById("btnConnect").disabled = false;
+      document.getElementById("btnDisconnect").disabled = true;
+      document.getElementById("btnSendWs").disabled = true;
+    }
+
+    function appendChatMessage(msg) {
+      const box = document.getElementById("chatBox");
+      if (box.children.length === 1 && box.children[0].innerText.includes("Connect and enter")) {
+        box.innerHTML = "";
+      }
+      const el = document.createElement("div");
+      const isSent = (msg.senderEmail && currentUserEmail && msg.senderEmail.toLowerCase() === currentUserEmail.toLowerCase())
+                      || msg.senderRole === "RIDER"; // fallback styling
+      el.className = "msg " + (isSent ? "msg-sent" : "msg-received");
+      el.innerHTML = `
+        <div><strong>${msg.senderRole || 'USER'}:</strong> ${escapeHtml(msg.content)}</div>
+        <div class="msg-meta">${msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString() : ''} ${msg.read ? '✓✓' : '✓'}</div>
+      `;
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+      if (!text) return "";
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function sendMessageWs() {
+      const rideId = document.getElementById("rideId").value.trim();
+      const content = document.getElementById("chatInput").value.trim();
+      if (!rideId || !content) {
+        alert("Please enter both Ride ID and Message content.");
+        return;
+      }
+      if (!stompClient || !stompClient.connected) {
+        alert("STOMP is not connected.");
+        return;
+      }
+      const payload = { rideId: rideId, content: content };
+      stompClient.send("/app/chat.send", {}, JSON.stringify(payload));
+      log("Sent message to /app/chat.send: " + JSON.stringify(payload));
+      document.getElementById("chatInput").value = "";
+    }
+
+    async function sendMessageRest() {
+      const rideId = document.getElementById("rideId").value.trim();
+      const content = document.getElementById("chatInput").value.trim();
+      const token = document.getElementById("jwtToken").value.trim();
+      if (!rideId || !content || !token) {
+        alert("Ride ID, Message, and JWT Token are required.");
+        return;
+      }
+      const cleanToken = token.startsWith("Bearer ") ? token.substring(7) : token;
+      try {
+        const res = await fetch("/api/chat/send", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + cleanToken
+          },
+          body: JSON.stringify({ rideId, content })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          log("Message sent via REST: " + JSON.stringify(data), "success");
+          document.getElementById("chatInput").value = "";
+        } else {
+          log("REST Send Error: " + (data.error || JSON.stringify(data)), "error");
+        }
+      } catch (err) {
+        log("REST Send Network Error: " + err.message, "error");
+      }
+    }
+
+    async function loadChatHistory() {
+      const rideId = document.getElementById("rideId").value.trim();
+      const token = document.getElementById("jwtToken").value.trim();
+      if (!rideId || !token) {
+        alert("Please enter Ride ID and JWT Token.");
+        return;
+      }
+      const cleanToken = token.startsWith("Bearer ") ? token.substring(7) : token;
+      try {
+        log(`Loading chat history for ride: ${rideId}...`);
+        const res = await fetch(`/api/chat/${rideId}/messages`, {
+          headers: { "Authorization": "Bearer " + cleanToken }
+        });
+        const data = await res.json();
+        if (res.ok && Array.isArray(data)) {
+          log(`Loaded ${data.length} messages.`, "success");
+          const box = document.getElementById("chatBox");
+          box.innerHTML = "";
+          data.forEach(appendChatMessage);
+        } else {
+          log("History Error: " + (data.error || JSON.stringify(data)), "error");
+        }
+      } catch (err) {
+        log("Failed to load history: " + err.message, "error");
+      }
+    }
+
+    async function markChatRead() {
+      const rideId = document.getElementById("rideId").value.trim();
+      const token = document.getElementById("jwtToken").value.trim();
+      if (!rideId || !token) {
+        alert("Please enter Ride ID and JWT Token.");
+        return;
+      }
+      const cleanToken = token.startsWith("Bearer ") ? token.substring(7) : token;
+      try {
+        const res = await fetch(`/api/chat/${rideId}/mark-read`, {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + cleanToken }
+        });
+        const data = await res.json();
+        if (res.ok) {
+          log(`Marked as read. Count: ${data.markedCount}`, "success");
+        } else {
+          log("Mark Read Error: " + (data.error || JSON.stringify(data)), "error");
+        }
+      } catch (err) {
+        log("Failed to mark read: " + err.message, "error");
+      }
+    }
+  </script>
+</body>
+</html>

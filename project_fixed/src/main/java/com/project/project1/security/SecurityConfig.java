@@ -161,7 +161,8 @@ public class SecurityConfig {
                                                                 "/api/flutter/tracking/**",
                                                                 "/api/flutter/estimate-fare",
                                                                 "/api/flutter/wallet/**", "/api/flutter/ride/**",
-                                                                "/api/wallet/**")
+                                                                "/api/wallet/**",
+                                                                "/api/chat/**")
                                                 .hasAnyRole("RIDER", "CAPTAIN")
 
                                                 // ── RIDER, CAPTAIN or ADMIN ──
@@ -212,8 +213,9 @@ public class SecurityConfig {
                                                                 "/api/flutter/captain/verify-otp",
                                                                 "/api/flutter/captain/set-password",
 
-                                                                // Static resources
+                                                                // Static resources & Test pages
                                                                 "/css/**", "/js/**", "/images/**", "/error",
+                                                                "/chat-test.html",
 
                                                                 // Swagger
                                                                 "/swagger-ui/**", "/swagger-ui.html",

@@ -101,25 +101,43 @@ public class JwtFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(auth);
             }
         } else if (token != null) {
-    String path = request.getRequestURI();
-    boolean isLoginPage = path.equals("/riderLogin") || path.equals("/login/captain");
+            String path = request.getRequestURI();
+            boolean isPublic = isPublicUrl(path);
 
-    if (isLoginPage) {
-        // purani/expired cookie hata do aur request ko aage jaane do
-        Cookie dead = new Cookie("jwt", "");
-        dead.setPath("/");
-        dead.setHttpOnly(true);
-        dead.setMaxAge(0);
-        response.addCookie(dead);
-    } else {
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        response.setContentType("application/json");
-        response.getWriter().write("{\"status\":\"error\",\"code\":\"TOKEN_EXPIRED\",\"error\":\"Unauthorized\",\"message\":\"Access token expired. Please refresh.\"}");
-        return;
-    }
-}
+            // Always clear the expired cookie so subsequent browser requests don't keep carrying dead token
+            Cookie dead = new Cookie("jwt", "");
+            dead.setPath("/");
+            dead.setHttpOnly(true);
+            dead.setMaxAge(0);
+            response.addCookie(dead);
+
+            if (isPublic) {
+                // Public endpoints do not require authentication, let request proceed
+                filterChain.doFilter(request, response);
+                return;
+            } else {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"status\":\"error\",\"code\":\"TOKEN_EXPIRED\",\"error\":\"Unauthorized\",\"message\":\"Access token expired. Please refresh.\"}");
+                return;
+            }
+        }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isPublicUrl(String path) {
+        if (path == null) return false;
+        return path.equals("/riderLogin") || path.equals("/login/captain") ||
+               path.equals("/SendOTPonemail") || path.equals("/verifyOTP") ||
+               path.equals("/saveCaptaindata") || path.equals("/captainotpverify") ||
+               path.equals("/captainsetpassword") || path.equals("/Captainforgetpassword") ||
+               path.equals("/captainResetPassword") || path.equals("/captainResetPasswordCheck") ||
+               path.startsWith("/auth/") || path.startsWith("/rider/") ||
+               path.startsWith("/api/flutter/") || path.startsWith("/swagger") ||
+               path.startsWith("/v3/api-docs") || path.startsWith("/ws/") ||
+               path.endsWith(".html") || path.endsWith(".css") || path.endsWith(".js") ||
+               path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".ico");
     }
 
     private boolean isAdminUrl(String path) {

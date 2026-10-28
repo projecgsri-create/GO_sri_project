@@ -2,8 +2,6 @@ package com.project.project1.captain;
 
 import java.time.LocalDate;
 
-import javax.annotation.processing.Generated;
-
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import lombok.Data;
@@ -12,7 +10,7 @@ import lombok.Data;
 @Data
 public class CaptainProfile {
 
-    @Id 
+    @Id
     private String id;
     private String userName;
     private String userEmail;
@@ -29,5 +27,5 @@ public class CaptainProfile {
     private String profileImage;
     private String imageType;
     private Long imageSize;
-    private String rideType ;
+    private String rideType;
 }
