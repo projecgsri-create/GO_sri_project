@@ -63,7 +63,7 @@ public class AdminController {
         }
 
         if (isValid) {
-            String token = jwtUtil.generateToken(username, "ADMIN");
+            String token = jwtUtil.generateToken(username, "ROLE_ADMIN");  // "ROLE_" prefix zaroori: hasRole("ADMIN") ko "ROLE_ADMIN" chahiye
 
             UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                     username,
@@ -76,7 +76,7 @@ public class AdminController {
             response.put("success", true);
             response.put("message", "Admin login successful");
             response.put("token", token);
-            response.put("role", "ADMIN");
+            response.put("role", "ROLE_ADMIN");
             response.put("username", username);
             return ResponseEntity.ok(response);
         }

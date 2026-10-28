@@ -214,7 +214,7 @@ public class DoucmentController {
     })
     @PostMapping("/document/verify")
     @PreAuthorize("hasRole('ADMIN')")
-    public String verifyDocument(
+     public java.util.Map<String, Object> verifyDocument(
             @Parameter(description = "Captain ka email jiska document verify karna hai", required = true)
             @RequestParam("email") String email,
             @Parameter(description = "Status: APPROVED ya REJECTED", required = true, example = "APPROVED")
@@ -222,17 +222,17 @@ public class DoucmentController {
             @Parameter(description = "Optional remark/reason for rejection", example = "Documents unclear")
             @RequestParam(value = "remark", defaultValue = "") String remark,
             Model model) {
-
+        java.util.Map<String, Object> result = new java.util.LinkedHashMap<>();
+ 
         boolean done = documentServies.verifyDocument(email, status, remark);
-
+ 
         if (done) {
-            model.addAttribute("verifyMsg",
-                    "APPROVED".equals(status)
-                            ? "✅ Document APPROVED kar diya gaya!"
-                            : "❌ Document REJECTED kar diya gaya!");
-
+            result.put("message", "APPROVED".equals(status)
+                    ? "Document APPROVED kar diya gaya!"
+                    : "Document REJECTED kar diya gaya!");
+ 
             boolean isApproved = "APPROVED".equalsIgnoreCase(status);
-
+ 
             // 1. Sync Capatine_verify collection
             Optional<Captain> riderOpt = captainRepository.findByUseremail(email.trim());
             CaptoineVerifyEntity captaineverification = new CaptoineVerifyEntity();
@@ -247,24 +247,19 @@ public class DoucmentController {
             captaineverification.setStatus(isApproved ? "APPROVED" : "REJECTED");
             captaineverification.setEmail(email.trim());
             captaineVerifyService.sevalldata(captaineverification);
-
+ 
             // 2. Sync captain_locations collection & docCache
             captainLocationService.updateDocumentApprovalStatus(email.trim(), isApproved);
         } else {
-            model.addAttribute("verifyMsg", "⚠️ Kuch galat hua, dobara try karo.");
+            result.put("message", "Kuch galat hua (status sirf APPROVED ya REJECTED ho sakta hai).");
         }
-
-        Optional<DoucmentUpload> doc = documentServies.getLatestByEmail(email.trim());
-        if (doc.isPresent()) {
-            populateCaptainName(doc.get());
-            model.addAttribute("doc", doc.get());
-            model.addAttribute("found", true);
-        } else {
-            model.addAttribute("found", false);
-            model.addAttribute("email", email);
-        }
-        return "document-view";
+ 
+        result.put("success", done);
+        result.put("email", email.trim());
+        result.put("status", status);
+        return result;
     }
+ 
 
     // ── User: apna status check karo — HTML page ─────────────
     @Hidden
