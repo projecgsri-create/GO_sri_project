@@ -86,43 +86,96 @@ public class CaptainLocationService {
         }
     }
 
+    private static final long LIVE_THRESHOLD_MS = 10 * 1000;   // 30 sec ke andar location aayi = "live"
+    private volatile String lastOnlineSignature = null;
 
-      public Map<String, Object> getAllOnlineCaptains(String rideType) {
-    long now = System.currentTimeMillis();
-    Query query = new Query(Criteria.where("status").is("ONLINE")
-            .and("isAvailable").is(true)
-            .and("isDocumentApproved").is(true)
-            .and("lastUpdated").gt(now - STALENESS_CUTOFF_MS));
-    List<CaptainLocation> online = mongoTemplate.find(query, CaptainLocation.class);
-
-    List<Map<String, Object>> captains = new ArrayList<>();
-    for (CaptainLocation c : online) {
-        if (c.getEmail() == null || captainRepository.findByUseremail(c.getEmail().trim()).isEmpty())
-            continue;
-        if (rideType != null && !rideType.isBlank() && !"all".equalsIgnoreCase(rideType)
-                && !rideType.equalsIgnoreCase(c.getRideType()))
-            continue;
-
-        Map<String, Object> m = new HashMap<>();
-        m.put("email", c.getEmail());
-        m.put("username", c.getUsername());
-        m.put("phone", c.getPhone());
-        m.put("lat", c.getLat());
-        m.put("lng", c.getLng());
-        m.put("status", c.getStatus());
-        m.put("averageRating", c.getAverageRating());
-        m.put("completedRides", c.getCompletedRides());
-        m.put("rideType", c.getRideType() != null ? c.getRideType() : "bike");
-        m.put("lastSeenSecondsAgo", (now - c.getLastUpdated()) / 1000);
-        captains.add(m);
+    public Map<String, Object> getAllOnlineCaptains(String rideType) {
+        return buildOnlineCaptains(rideType, false);
     }
 
-    Map<String, Object> response = new HashMap<>();
-    response.put("captains", captains);
-    response.put("count", captains.size());
-    response.put("rideType", rideType != null && !rideType.isBlank() ? rideType : "all");
-    return response;
-}
+    private Map<String, Object> buildOnlineCaptains(String rideType, boolean forLivePush) {
+        long now = System.currentTimeMillis();
+        Query query = new Query(Criteria.where("status").is("ONLINE")
+                .and("isAvailable").is(true)
+                .and("isDocumentApproved").is(true)
+                .and("lastUpdated").gt(now - STALENESS_CUTOFF_MS));
+        List<CaptainLocation> online = mongoTemplate.find(query, CaptainLocation.class);
+
+        List<Map<String, Object>> captains = new ArrayList<>();
+        int liveCount = 0;
+        for (CaptainLocation c : online) {
+            if (c.getEmail() == null)
+                continue;
+            if (!forLivePush && captainRepository.findByUseremail(c.getEmail().trim()).isEmpty())
+                continue;
+            if (rideType != null && !rideType.isBlank() && !"all".equalsIgnoreCase(rideType)
+                    && !rideType.equalsIgnoreCase(c.getRideType()))
+                continue;
+
+            long ageMs = now - c.getLastUpdated();
+            boolean live = ageMs <= LIVE_THRESHOLD_MS;
+            if (live)
+                liveCount++;
+
+            Map<String, Object> m = new HashMap<>();
+            m.put("email", c.getEmail());
+            m.put("username", c.getUsername());
+            if (!forLivePush)
+                m.put("phone", c.getPhone());          // phone sirf REST me, WebSocket me nahi
+            m.put("lat", c.getLat());
+            m.put("lng", c.getLng());
+            m.put("status", c.getStatus());
+            m.put("averageRating", c.getAverageRating());
+            m.put("completedRides", c.getCompletedRides());
+            m.put("rideType", c.getRideType() != null ? c.getRideType() : "bike");
+            m.put("lastUpdated", c.getLastUpdated());
+            m.put("lastSeenSecondsAgo", ageMs / 1000);
+            m.put("isLive", live);
+            captains.add(m);
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("captains", captains);
+        response.put("count", captains.size());
+        response.put("liveCount", liveCount);
+        response.put("rideType", rideType != null && !rideType.isBlank() ? rideType : "all");
+        response.put("serverTime", now);
+        return response;
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 3000)
+    @SuppressWarnings("unchecked")
+    public void pushLiveOnlineCaptains() {
+        try {
+            Map<String, Object> snapshot = buildOnlineCaptains(null, true);
+            List<Map<String, Object>> list = (List<Map<String, Object>>) snapshot.get("captains");
+
+            long maxUpdated = 0;
+            for (Map<String, Object> m : list) {
+                Object v = m.get("lastUpdated");
+                if (v instanceof Long l && l > maxUpdated)
+                    maxUpdated = l;
+            }
+            // kuch badla hai? (captain aaya/gaya, ya kisi ki nayi location aayi) tabhi push karo
+            String signature = list.size() + ":" + snapshot.get("liveCount") + ":" + maxUpdated;
+            if (signature.equals(lastOnlineSignature))
+                return;
+            lastOnlineSignature = signature;
+
+            captainStatusBroadcastService.broadcastOnlineCaptains(snapshot);
+        } catch (Exception e) {
+            System.err.println("[LivePush] Online captains push failed: " + e.getMessage());
+        }
+    }
+        @org.springframework.context.event.EventListener
+    public void onOnlineTopicSubscribe(org.springframework.web.socket.messaging.SessionSubscribeEvent event) {
+        String dest = org.springframework.messaging.simp.stomp.StompHeaderAccessor
+                .wrap(event.getMessage()).getDestination();
+        if ("/topic/captains/online".equals(dest)) {
+            lastOnlineSignature = null;   // agle tick (3 sec ke andar) poori list dobara push hogi
+        }
+    }
+    
 
     private CaptainMeta getOrFetchCaptainMeta(String email) {
         CaptainMeta meta = captainCache.get(email);

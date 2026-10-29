@@ -53,4 +53,9 @@ public class CaptainStatusBroadcastService {
         );
         messagingTemplate.convertAndSend("/topic/captains/nearby-updates", payload);
     }
+        public void broadcastOnlineCaptains(Map<String, Object> snapshot) {
+        java.util.Map<String, Object> payload = new java.util.HashMap<>(snapshot);
+        payload.put("type", "ONLINE_CAPTAINS");
+        messagingTemplate.convertAndSend("/topic/captains/online", payload);
+    }
 }
