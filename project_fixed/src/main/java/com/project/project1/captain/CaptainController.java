@@ -101,7 +101,8 @@ public class CaptainController {
 
     @Operation(summary = "2...... verify the OPT that right or not ")
     @PostMapping("/verifyOTP")
-    public ResponseEntity<Map<String, Object>> verifyOTP(@RequestBody VerifyOTP verify, HttpServletResponse httpServletResponse) {
+    public ResponseEntity<Map<String, Object>> verifyOTP(@RequestBody VerifyOTP verify,
+            HttpServletResponse httpServletResponse) {
         Map<String, Object> response = new HashMap<>();
         if (verify == null || verify.getEmail() == null || verify.getOTP() == null) {
             response.put("status", "error");
@@ -128,8 +129,10 @@ public class CaptainController {
                     || captainProfileRepository.findByUserEmail(rawEmail).isPresent();
 
             if (isRegistered) {
-                // Email is already registered: issue JWT access token, refresh token, set cookies, and provide redirect URL
-                Map<String, String> tokens = authCookieService.issueTokens(httpServletResponse, cleanEmail, "ROLE_CAPTAIN");
+                // Email is already registered: issue JWT access token, refresh token, set
+                // cookies, and provide redirect URL
+                Map<String, String> tokens = authCookieService.issueTokens(httpServletResponse, cleanEmail,
+                        "ROLE_CAPTAIN");
                 String accessToken = tokens.get("accessToken");
                 String refreshToken = tokens.get("refreshToken");
 
@@ -635,7 +638,8 @@ public class CaptainController {
             @RequestParam(value = "vical_photo1", required = false) MultipartFile photo1,
             @RequestParam(value = "vical_photo2", required = false) MultipartFile photo2,
             @RequestParam(value = "vical_photo3", required = false) MultipartFile photo3,
-            @RequestParam(value = "vical_photo4", required = false) MultipartFile photo4)
+            @RequestParam(value = "vical_photo4", required = false) MultipartFile photo4,
+            @RequestParam(value = "Ride_type") String ridetype)
             throws IOException {
 
         Map<String, Object> response = new HashMap<>();
@@ -662,7 +666,9 @@ public class CaptainController {
             }
         }
 
-        String result = documentServies.SaveImages(useremail, photo1, photo2, photo3, photo4);
+        String result = documentServies.SaveImages(useremail, photo1, photo2, photo3,photo4);
+        CaptainProfile data= new CaptainProfile();
+        data.setRideType(ridetype);
 
         return buildResult(result, "Images uploaded successfully", response);
     }

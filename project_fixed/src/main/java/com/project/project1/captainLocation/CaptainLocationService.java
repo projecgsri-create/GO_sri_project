@@ -86,6 +86,44 @@ public class CaptainLocationService {
         }
     }
 
+
+      public Map<String, Object> getAllOnlineCaptains(String rideType) {
+    long now = System.currentTimeMillis();
+    Query query = new Query(Criteria.where("status").is("ONLINE")
+            .and("isAvailable").is(true)
+            .and("isDocumentApproved").is(true)
+            .and("lastUpdated").gt(now - STALENESS_CUTOFF_MS));
+    List<CaptainLocation> online = mongoTemplate.find(query, CaptainLocation.class);
+
+    List<Map<String, Object>> captains = new ArrayList<>();
+    for (CaptainLocation c : online) {
+        if (c.getEmail() == null || captainRepository.findByUseremail(c.getEmail().trim()).isEmpty())
+            continue;
+        if (rideType != null && !rideType.isBlank() && !"all".equalsIgnoreCase(rideType)
+                && !rideType.equalsIgnoreCase(c.getRideType()))
+            continue;
+
+        Map<String, Object> m = new HashMap<>();
+        m.put("email", c.getEmail());
+        m.put("username", c.getUsername());
+        m.put("phone", c.getPhone());
+        m.put("lat", c.getLat());
+        m.put("lng", c.getLng());
+        m.put("status", c.getStatus());
+        m.put("averageRating", c.getAverageRating());
+        m.put("completedRides", c.getCompletedRides());
+        m.put("rideType", c.getRideType() != null ? c.getRideType() : "bike");
+        m.put("lastSeenSecondsAgo", (now - c.getLastUpdated()) / 1000);
+        captains.add(m);
+    }
+
+    Map<String, Object> response = new HashMap<>();
+    response.put("captains", captains);
+    response.put("count", captains.size());
+    response.put("rideType", rideType != null && !rideType.isBlank() ? rideType : "all");
+    return response;
+}
+
     private CaptainMeta getOrFetchCaptainMeta(String email) {
         CaptainMeta meta = captainCache.get(email);
         if (meta != null && (System.currentTimeMillis() - meta.cachedAt) < CAPTAIN_CACHE_TTL_MS) {

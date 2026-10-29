@@ -24,6 +24,7 @@ public class CaptainProfile {
     private Integer completedRides = 0;
     private LocalDate data_of_birth;
     private String whereyourwanttorider;
+    
     private String profileImage;
     private String imageType;
     private Long imageSize;

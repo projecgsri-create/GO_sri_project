@@ -50,7 +50,7 @@ public class CaptainLocationController {
     }
 
     @PostMapping("/api/captain/location")
-    @Operation (summary = "captaine status",  description=" Captaine ka status btnata hai ki offline hai kya online hai")
+    @Operation (summary = "captaine status captaine ke status check karna ki ye online hai yaa offline",  description=" Captaine ka status btnata hai ki offline hai kya online hai")
     public ResponseEntity<?> updateCaptainLocation(
             @RequestParam double lat, @RequestParam double lng,
             @RequestParam(required = false, defaultValue = "ONLINE") String status) {
@@ -63,6 +63,19 @@ public class CaptainLocationController {
                     .body(Map.of("success", false, "message", e.getMessage()));
         }
     }
+    @GetMapping("/api/captains/online")
+@Operation(summary = "Saare ONLINE captains ki list",
+           description = "ONLINE + available + document APPROVED + pichhle 5 minute me location bheji ho. Location ki zaroorat nahi.")
+public ResponseEntity<?> getAllOnlineCaptains(
+        @Parameter(description = "bike / car ya khali", example = "bike")
+        @RequestParam(required = false) String rideType) {
+    try {
+        return ResponseEntity.ok(captainLocationService.getAllOnlineCaptains(rideType));
+    } catch (Exception e) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("success", false, "message", String.valueOf(e.getMessage())));
+    }
+}
 
     @GetMapping("/api/captains/nearby")
     @Operation(summary = "get the nearby captains", description = "get the nearby captation ")

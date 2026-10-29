@@ -35,7 +35,7 @@ public class SecurityConfig {
         private String adminPassword;
 
         private static final String[] ADMIN_URLS = {
-                        "/document-verify", "/document-verify.html", "/document/verify", "/uploads/metadata/json"
+                        "/document-verify", "/document-verify.html", "/document/verify", "/uploads/metadata/json","/api/captains/online" 
         };
 
         @Bean
@@ -113,6 +113,7 @@ public class SecurityConfig {
                                                 // ── RIDER only ──
                                                 .requestMatchers(
                                                                 "/riderGetUserData", "/riderGetProfile",
+                                                                "/api/captains/online" ,
                                                                 "/riderSaveProfile",
                                                                 "/RiderWallet.html", "/bookRide/rider/**",
                                                                 "/homepage.html", "/rider_available_captains.html",
