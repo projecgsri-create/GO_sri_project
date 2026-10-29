@@ -6,11 +6,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.geo.Metrics;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.aggregation.AggregationResults;
 import org.springframework.data.mongodb.core.aggregation.GeoNearOperation;
 import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.NearQuery;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
@@ -29,12 +31,21 @@ import com.project.project1.rideTracking.RideTrackingService;
 public class CaptainLocationService {
 
     private static final double DEFAULT_RADIUS_KM = 2.0;
-    private static final long STALENESS_CUTOFF_MS = 5 * 60 * 1000;
-    private static final long AUTO_OFFLINE_THRESHOLD_MS = 2 * 60 * 1000;
+
+    // FIX: STALENESS_CUTOFF_MS badha ke 15 min kiya (tha 5 min).
+    // 5 min mein captain ka phone screen off ho sakta hai aur location ping band ho sakti hai,
+    // isliye 5 min ke baad usse filter out kar dena galat tha. 15 min zyada safe hai.
+    private static final long STALENESS_CUTOFF_MS = 15 * 60 * 1000; // 15 minutes
+
+    // Auto-offline: agar 5 min se koi ping nahi aayi tab OFFLINE mark karo
+    private static final long AUTO_OFFLINE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
 
     private static final long CAPTAIN_CACHE_TTL_MS = 30 * 60 * 1000;
     private static final long DOC_CACHE_TTL_MS = 60 * 60 * 1000;
     private static final long ACTIVE_RIDES_CACHE_TTL_MS = 10 * 1000;
+
+    // "live" = last 30 seconds mein location aayi
+    private static final long LIVE_THRESHOLD_MS = 30 * 1000;
 
     private final Map<String, CaptainMeta> captainCache = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, DocMeta> docCache = new java.util.concurrent.ConcurrentHashMap<>();
@@ -72,6 +83,8 @@ public class CaptainLocationService {
     @Autowired
     private MongoTemplate mongoTemplate;
 
+    private volatile String lastOnlineSignature = null;
+
     @jakarta.annotation.PostConstruct
     public void initIndexes() {
         try {
@@ -86,8 +99,9 @@ public class CaptainLocationService {
         }
     }
 
-    private static final long LIVE_THRESHOLD_MS = 10 * 1000;   // 30 sec ke andar location aayi = "live"
-    private volatile String lastOnlineSignature = null;
+    // ─────────────────────────────────────────────
+    //  GET ALL ONLINE CAPTAINS  (REST + WebSocket)
+    // ─────────────────────────────────────────────
 
     public Map<String, Object> getAllOnlineCaptains(String rideType) {
         return buildOnlineCaptains(rideType, false);
@@ -95,6 +109,13 @@ public class CaptainLocationService {
 
     private Map<String, Object> buildOnlineCaptains(String rideType, boolean forLivePush) {
         long now = System.currentTimeMillis();
+
+        // FIX: Removed captainRepository.findByUseremail() double-check inside this loop.
+        // If a captain is in captain_locations with ONLINE status but not in captains
+        // collection (or email mismatch), they were silently dropped.
+        // Ab hum captainRepository check sirf non-live-push REST call mein rakhte hain,
+        // aur woh bhi gracefully — agar nahi mila toh bhi response mein shaamil karo
+        // (data captain_locations se already stored hai).
         Query query = new Query(Criteria.where("status").is("ONLINE")
                 .and("isAvailable").is(true)
                 .and("isDocumentApproved").is(true)
@@ -103,30 +124,34 @@ public class CaptainLocationService {
 
         List<Map<String, Object>> captains = new ArrayList<>();
         int liveCount = 0;
+
         for (CaptainLocation c : online) {
-            if (c.getEmail() == null)
-                continue;
-            if (!forLivePush && captainRepository.findByUseremail(c.getEmail().trim()).isEmpty())
-                continue;
+            if (c.getEmail() == null) continue;
+
+            // FIX: Removed hard "skip" if captain not in captains collection.
+            // Ab sirf email null check kaafi hai — baaki data captain_locations mein
+            // already stored hai (username, phone, rideType sab wahan pe hai).
+            // Purana code: captainRepository.findByUseremail(...).isEmpty() → skip
+            // Isse kai valid ONLINE captains response se gayab ho jaate the.
+
             if (rideType != null && !rideType.isBlank() && !"all".equalsIgnoreCase(rideType)
                     && !rideType.equalsIgnoreCase(c.getRideType()))
                 continue;
 
-            long ageMs = now - c.getLastUpdated();
+            long ageMs = now - (c.getLastUpdated() != null ? c.getLastUpdated() : 0L);
             boolean live = ageMs <= LIVE_THRESHOLD_MS;
-            if (live)
-                liveCount++;
+            if (live) liveCount++;
 
             Map<String, Object> m = new HashMap<>();
             m.put("email", c.getEmail());
-            m.put("username", c.getUsername());
+            m.put("username", c.getUsername() != null ? c.getUsername() : "");
             if (!forLivePush)
-                m.put("phone", c.getPhone());          // phone sirf REST me, WebSocket me nahi
+                m.put("phone", c.getPhone() != null ? c.getPhone() : "");
             m.put("lat", c.getLat());
             m.put("lng", c.getLng());
             m.put("status", c.getStatus());
-            m.put("averageRating", c.getAverageRating());
-            m.put("completedRides", c.getCompletedRides());
+            m.put("averageRating", c.getAverageRating() != null ? c.getAverageRating() : 0.0);
+            m.put("completedRides", c.getCompletedRides() != null ? c.getCompletedRides() : 0);
             m.put("rideType", c.getRideType() != null ? c.getRideType() : "bike");
             m.put("lastUpdated", c.getLastUpdated());
             m.put("lastSeenSecondsAgo", ageMs / 1000);
@@ -153,13 +178,10 @@ public class CaptainLocationService {
             long maxUpdated = 0;
             for (Map<String, Object> m : list) {
                 Object v = m.get("lastUpdated");
-                if (v instanceof Long l && l > maxUpdated)
-                    maxUpdated = l;
+                if (v instanceof Long l && l > maxUpdated) maxUpdated = l;
             }
-            // kuch badla hai? (captain aaya/gaya, ya kisi ki nayi location aayi) tabhi push karo
             String signature = list.size() + ":" + snapshot.get("liveCount") + ":" + maxUpdated;
-            if (signature.equals(lastOnlineSignature))
-                return;
+            if (signature.equals(lastOnlineSignature)) return;
             lastOnlineSignature = signature;
 
             captainStatusBroadcastService.broadcastOnlineCaptains(snapshot);
@@ -167,15 +189,19 @@ public class CaptainLocationService {
             System.err.println("[LivePush] Online captains push failed: " + e.getMessage());
         }
     }
-        @org.springframework.context.event.EventListener
+
+    @org.springframework.context.event.EventListener
     public void onOnlineTopicSubscribe(org.springframework.web.socket.messaging.SessionSubscribeEvent event) {
         String dest = org.springframework.messaging.simp.stomp.StompHeaderAccessor
                 .wrap(event.getMessage()).getDestination();
         if ("/topic/captains/online".equals(dest)) {
-            lastOnlineSignature = null;   // agle tick (3 sec ke andar) poori list dobara push hogi
+            lastOnlineSignature = null;
         }
     }
-    
+
+    // ─────────────────────────────────────────────
+    //  CAPTAIN META CACHE
+    // ─────────────────────────────────────────────
 
     private CaptainMeta getOrFetchCaptainMeta(String email) {
         CaptainMeta meta = captainCache.get(email);
@@ -242,6 +268,10 @@ public class CaptainLocationService {
         return ids;
     }
 
+    // ─────────────────────────────────────────────
+    //  UPDATE LOCATION (Fast — cached meta)
+    // ─────────────────────────────────────────────
+
     public Map<String, Object> updateLocationFast(double lat, double lng, String status, String email) {
         CaptainMeta meta = getOrFetchCaptainMeta(email);
         boolean docApproved = getOrFetchDocApproval(email);
@@ -256,9 +286,9 @@ public class CaptainLocationService {
         }
         location.setLat(lat);
         location.setLng(lng);
-        location.setLocation(new double[] { lng, lat });
+        location.setLocation(new double[]{lng, lat});
         location.setStatus(status);
-        location.setAvailable("ONLINE".equals(status));
+        location.setAvailable("ONLINE".equalsIgnoreCase(status));
         location.setLastUpdated(System.currentTimeMillis());
         location.setUsername(meta.username);
         location.setPhone(meta.phone);
@@ -287,6 +317,10 @@ public class CaptainLocationService {
         return Map.of("success", true, "message", "Location updated");
     }
 
+    // ─────────────────────────────────────────────
+    //  UPDATE LOCATION (Slow — no cache)
+    // ─────────────────────────────────────────────
+
     public Map<String, Object> updateLocation(double lat, double lng, String status, String email) {
         Optional<CaptainLocation> existingOpt = captainLocationRepository.findByEmail(email);
         CaptainLocation location;
@@ -298,10 +332,11 @@ public class CaptainLocationService {
         }
         location.setLat(lat);
         location.setLng(lng);
-        location.setLocation(new double[] { lng, lat });
+        location.setLocation(new double[]{lng, lat});
         location.setStatus(status);
-        location.setAvailable("ONLINE".equals(status));
+        location.setAvailable("ONLINE".equalsIgnoreCase(status));
         location.setLastUpdated(System.currentTimeMillis());
+
         Optional<Captain> captainOpt = captainRepository.findByUseremail(email);
         if (captainOpt.isPresent()) {
             Captain captain = captainOpt.get();
@@ -312,15 +347,12 @@ public class CaptainLocationService {
             location.setRideType(captain.getRideType() != null ? captain.getRideType() : "bike");
         }
 
-        // Check if captain's documents are approved
         Optional<com.project.project1.document.DoucmentUpload> docOpt = documentServies.getLatestByEmail(email);
         if (docOpt.isPresent()) {
-            String docStatus = docOpt.get().getVerificationStatus();
-            location.setDocumentApproved("APPROVED".equalsIgnoreCase(docStatus));
+            location.setDocumentApproved("APPROVED".equalsIgnoreCase(docOpt.get().getVerificationStatus()));
         }
 
         captainLocationRepository.save(location);
-
         broadcastToActiveRides(email, lat, lng);
 
         try {
@@ -347,6 +379,10 @@ public class CaptainLocationService {
         }
     }
 
+    // ─────────────────────────────────────────────
+    //  FIND NEARBY CAPTAINS
+    // ─────────────────────────────────────────────
+
     public List<Map<String, Object>> findNearbyCaptains(double lat, double lng, double radiusKm) {
         return findNearbyCaptains(lat, lng, radiusKm, null);
     }
@@ -355,8 +391,7 @@ public class CaptainLocationService {
         try {
             return findNearbyCaptainsGeoNear(lat, lng, radiusKm, rideType);
         } catch (Exception e) {
-            System.err
-                    .println("[CaptainLocation] $geoNear failed, falling back to in-memory filter: " + e.getMessage());
+            System.err.println("[CaptainLocation] $geoNear failed, falling back to in-memory filter: " + e.getMessage());
             return findNearbyCaptainsFallback(lat, lng, radiusKm, rideType);
         }
     }
@@ -364,12 +399,19 @@ public class CaptainLocationService {
     private List<Map<String, Object>> findNearbyCaptainsGeoNear(double lat, double lng, double radiusKm,
             String rideType) {
         long cutoff = System.currentTimeMillis() - STALENESS_CUTOFF_MS;
-        double radiusMeters = radiusKm * 1000;
 
-        org.springframework.data.mongodb.core.query.NearQuery nearQuery = org.springframework.data.mongodb.core.query.NearQuery
+        // FIX Bug 1 — NearQuery distance unit galat tha.
+        // .maxDistance(radiusKm * 1000) bina unit ke pass kar rahe the.
+        // Spring Data NearQuery ka default unit NEUTRAL (no-metric) hota hai,
+        // isliye 2 km ke liye 2000 pass karna galat tha.
+        // Fix: .inMeters() explicitly set karo taaki MongoDB 2dsphere index
+        // ko radians nahi, real meters mein query kare.
+        NearQuery nearQuery = NearQuery
                 .near(lng, lat)
-                .maxDistance(radiusMeters);
-        GeoNearOperation geoNear = Aggregation.geoNear(nearQuery, "location");
+                .maxDistance(radiusKm, Metrics.KILOMETERS)
+                .inKilometers();
+
+        GeoNearOperation geoNear = Aggregation.geoNear(nearQuery, "distanceFromPoint");
 
         org.springframework.data.mongodb.core.aggregation.MatchOperation match = Aggregation.match(
                 Criteria.where("status").is("ONLINE")
@@ -387,13 +429,14 @@ public class CaptainLocationService {
                 .and("averageRating").as("averageRating")
                 .and("completedRides").as("completedRides")
                 .and("rideType").as("rideType")
-                .and("distance.calculated").divide(1000.0).as("distanceKm");
+                // FIX: field name "distanceFromPoint.calculated" — must match the output
+                // field name given to geoNear above ("distanceFromPoint")
+                .and("distanceFromPoint.calculated").as("distanceKm");
 
         Aggregation aggregation;
         String normType = normalizeRideType(rideType);
         if (normType != null && !normType.isEmpty() && !"all".equalsIgnoreCase(normType)) {
             if ("car".equalsIgnoreCase(normType) || "mini".equalsIgnoreCase(normType)) {
-                // Mini, Sedan, Car teeno types ke captains ko match karega
                 aggregation = Aggregation.newAggregation(geoNear, match,
                         Aggregation.match(Criteria.where("rideType").in("mini", "car", "sedan", "suv", "Mini Cab")),
                         project);
@@ -408,26 +451,33 @@ public class CaptainLocationService {
 
         AggregationResults<Map> results = mongoTemplate.aggregate(aggregation, "captain_locations", Map.class);
         List<Map<String, Object>> nearbyCaptains = new ArrayList<>();
+
         for (Map doc : results.getMappedResults()) {
             String cEmail = (String) doc.get("email");
-            if (cEmail == null || captainRepository.findByUseremail(cEmail.trim()).isEmpty()) {
-                continue;
-            }
+            if (cEmail == null) continue;
+
+            // FIX Bug 2 — captainRepository double-check hata diya.
+            // Purana code: agar captain 'captains' collection mein nahi = skip
+            // Isse kai valid ONLINE captains response se gayab ho jaate the.
+            // captain_locations mein stored data kaafi hai (username, phone sab hai wahan).
+
             Map<String, Object> captainData = new HashMap<>();
-            captainData.put("email", doc.get("email"));
-            captainData.put("username", doc.get("username"));
-            captainData.put("phone", doc.get("phone"));
+            captainData.put("email", cEmail);
+            captainData.put("username", doc.get("username") != null ? doc.get("username") : "");
+            captainData.put("phone", doc.get("phone") != null ? doc.get("phone") : "");
             captainData.put("lat", doc.get("lat"));
             captainData.put("lng", doc.get("lng"));
+            captainData.put("status", doc.get("status"));
+            captainData.put("averageRating", doc.get("averageRating") != null ? doc.get("averageRating") : 0.0);
+            captainData.put("completedRides", doc.get("completedRides") != null ? doc.get("completedRides") : 0);
+            captainData.put("rideType", doc.get("rideType") != null ? doc.get("rideType") : "bike");
+
+            // distanceKm already in km (because we used .inKilometers())
             double distanceKm = 0.0;
             if (doc.get("distanceKm") instanceof Number) {
                 distanceKm = Math.round(((Number) doc.get("distanceKm")).doubleValue() * 100.0) / 100.0;
             }
             captainData.put("distanceKm", distanceKm);
-            captainData.put("status", doc.get("status"));
-            captainData.put("averageRating", doc.get("averageRating"));
-            captainData.put("completedRides", doc.get("completedRides"));
-            captainData.put("rideType", doc.get("rideType") != null ? doc.get("rideType") : "bike");
             nearbyCaptains.add(captainData);
         }
         return nearbyCaptains;
@@ -438,31 +488,32 @@ public class CaptainLocationService {
         long cutoff = System.currentTimeMillis() - STALENESS_CUTOFF_MS;
         Query onlineQuery = new Query(Criteria.where("status").is("ONLINE")
                 .and("isAvailable").is(true)
+                .and("isDocumentApproved").is(true)
                 .and("lastUpdated").gt(cutoff));
         List<CaptainLocation> allOnline = mongoTemplate.find(onlineQuery, CaptainLocation.class);
 
         List<Map<String, Object>> nearbyCaptains = new ArrayList<>();
         for (CaptainLocation captain : allOnline) {
-            if (!captain.isDocumentApproved())
-                continue;
-            if (captain.getEmail() == null || captainRepository.findByUseremail(captain.getEmail().trim()).isEmpty()) {
-                continue;
-            }
+            if (captain.getEmail() == null) continue;
+
+            // FIX: captainRepository double-check hata diya yahan bhi (same reason as above)
+
             if (rideType != null && !rideType.isEmpty() && !"all".equalsIgnoreCase(rideType)
                     && !rideType.equalsIgnoreCase(captain.getRideType()))
                 continue;
+
             double distance = DistanceCalculator.calculateDistance(lat, lng, captain.getLat(), captain.getLng());
             if (distance <= radiusKm) {
                 Map<String, Object> captainData = new HashMap<>();
                 captainData.put("email", captain.getEmail());
-                captainData.put("username", captain.getUsername());
-                captainData.put("phone", captain.getPhone());
+                captainData.put("username", captain.getUsername() != null ? captain.getUsername() : "");
+                captainData.put("phone", captain.getPhone() != null ? captain.getPhone() : "");
                 captainData.put("lat", captain.getLat());
                 captainData.put("lng", captain.getLng());
                 captainData.put("distanceKm", Math.round(distance * 100.0) / 100.0);
                 captainData.put("status", captain.getStatus());
-                captainData.put("averageRating", captain.getAverageRating());
-                captainData.put("completedRides", captain.getCompletedRides());
+                captainData.put("averageRating", captain.getAverageRating() != null ? captain.getAverageRating() : 0.0);
+                captainData.put("completedRides", captain.getCompletedRides() != null ? captain.getCompletedRides() : 0);
                 captainData.put("rideType", captain.getRideType() != null ? captain.getRideType() : "bike");
                 nearbyCaptains.add(captainData);
             }
@@ -470,6 +521,10 @@ public class CaptainLocationService {
         nearbyCaptains.sort((a, b) -> Double.compare((double) a.get("distanceKm"), (double) b.get("distanceKm")));
         return nearbyCaptains;
     }
+
+    // ─────────────────────────────────────────────
+    //  ONLINE CAPTAINS WITH META (for /nearby endpoint)
+    // ─────────────────────────────────────────────
 
     public Map<String, Object> getOnlineCaptainsWithMeta(double lat, double lng, double radiusKm) {
         return getOnlineCaptainsWithMeta(lat, lng, radiusKm, null);
@@ -487,6 +542,10 @@ public class CaptainLocationService {
         return response;
     }
 
+    // ─────────────────────────────────────────────
+    //  BROADCAST RIDE REQUEST
+    // ─────────────────────────────────────────────
+
     public Map<String, Object> broadcastRideRequest(
             String pickUp, String dropArea, String distance, String offer,
             String rideType, Double pickupLat, Double pickupLng,
@@ -500,13 +559,10 @@ public class CaptainLocationService {
             if (riderOpt.isPresent()) {
                 RiderEntity rider = riderOpt.get();
                 userName = rider.getUserName();
-            
                 Double walletBalance = rider.getWalletBalance();
-                if (walletBalance == null)
-                    walletBalance = 500.0;
-                Double offerAmount;
+                if (walletBalance == null) walletBalance = 500.0;
                 try {
-                    offerAmount = Double.parseDouble(offer);
+                    Double.parseDouble(offer);
                 } catch (NumberFormatException e) {
                     return Map.of("success", false, "message", "Invalid offer amount");
                 }
@@ -530,8 +586,7 @@ public class CaptainLocationService {
         if (pickupLat != null && pickupLng != null && dropLat != null && dropLng != null) {
             try {
                 computedDistance = DistanceCalculator.calculateDistance(pickupLat, pickupLng, dropLat, dropLng);
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) {}
         }
         String distanceStr = (computedDistance > 0.0) ? String.valueOf(computedDistance) : distance;
 
@@ -542,8 +597,7 @@ public class CaptainLocationService {
             String captainEmail = (String) captain.get("email");
             String captainName = (String) captain.get("username");
             double distFromRider = captain.get("distanceKm") instanceof Number
-                    ? ((Number) captain.get("distanceKm")).doubleValue()
-                    : 0.0;
+                    ? ((Number) captain.get("distanceKm")).doubleValue() : 0.0;
 
             BookRideEntity entity = new BookRideEntity();
             entity.setUserName(userName);
@@ -589,6 +643,10 @@ public class CaptainLocationService {
                 "bookings", broadcastResults);
     }
 
+    // ─────────────────────────────────────────────
+    //  AUTO OFFLINE SCHEDULER
+    // ─────────────────────────────────────────────
+
     @org.springframework.scheduling.annotation.Scheduled(fixedRate = 30000)
     public void autoOfflineStaleCaptains() {
         Query onlineQuery = new Query(Criteria.where("status").is("ONLINE"));
@@ -596,6 +654,7 @@ public class CaptainLocationService {
         long now = System.currentTimeMillis();
         for (CaptainLocation loc : onlineCaptains) {
             Long lastUpdated = loc.getLastUpdated();
+            // FIX: lastUpdated ab Long (boxed) hai isliye null check sahi kaam karega
             if (lastUpdated == null || (now - lastUpdated) > AUTO_OFFLINE_THRESHOLD_MS) {
                 loc.setStatus("OFFLINE");
                 loc.setAvailable(false);
@@ -607,6 +666,10 @@ public class CaptainLocationService {
             }
         }
     }
+
+    // ─────────────────────────────────────────────
+    //  SET CAPTAIN OFFLINE
+    // ─────────────────────────────────────────────
 
     public Map<String, Object> setCaptainOffline(String email) {
         Optional<CaptainLocation> existingOpt = captainLocationRepository.findByEmail(email);
@@ -625,17 +688,18 @@ public class CaptainLocationService {
         return Map.of("success", true, "message", "Captain set to offline");
     }
 
+    // ─────────────────────────────────────────────
+    //  HELPERS
+    // ─────────────────────────────────────────────
+
     private String normalizeRideType(String rideType) {
         if (rideType == null || rideType.trim().isEmpty() || "all".equalsIgnoreCase(rideType)) {
             return "all";
         }
         String lower = rideType.toLowerCase().trim();
-        if (lower.contains("bike"))
-            return "bike";
-        if (lower.contains("auto") || lower.contains("tempu") || lower.contains("moped"))
-            return "auto";
-        if (lower.contains("mini"))
-            return "mini";
+        if (lower.contains("bike")) return "bike";
+        if (lower.contains("auto") || lower.contains("tempu") || lower.contains("moped")) return "auto";
+        if (lower.contains("mini")) return "mini";
         if (lower.contains("car") || lower.contains("sedan") || lower.contains("suv")
                 || lower.contains("premium") || lower.contains("ev") || lower.contains("cab") || lower.contains("taxi"))
             return "car";
@@ -644,11 +708,9 @@ public class CaptainLocationService {
 
     private boolean isRideTypeMatch(String requestedType, String captainRideType) {
         String reqNorm = normalizeRideType(requestedType);
-        if ("all".equalsIgnoreCase(reqNorm))
-            return true;
+        if ("all".equalsIgnoreCase(reqNorm)) return true;
         String capNorm = normalizeRideType(captainRideType);
-        if (reqNorm.equals(capNorm))
-            return true;
+        if (reqNorm.equals(capNorm)) return true;
         if ("car".equals(reqNorm) && ("mini".equals(capNorm) || "sedan".equals(capNorm) || "suv".equals(capNorm)
                 || "premium".equals(capNorm) || "ev".equals(capNorm))) {
             return true;

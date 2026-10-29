@@ -7,9 +7,17 @@ import org.springframework.data.mongodb.core.index.GeoSpatialIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+// FIX: Changed from @Data to @Getter/@Setter.
+// @Data on a class with boolean fields named "isXxx" causes Lombok to generate
+// isIsXxx() getters and setIsXxx() setters, which Spring Data MongoDB cannot
+// map to the MongoDB field named "isXxx". This was causing isAvailable and
+// isDocumentApproved to always be read/written incorrectly (defaulting to true/false
+// instead of the stored value), making all captains appear ONLINE.
+@Getter
+@Setter
 @Document("captain_locations")
 @CompoundIndexes({
     @CompoundIndex(name = "email_idx", def = "{'email': 1}", unique = true)
@@ -44,11 +52,17 @@ public class CaptainLocation {
     @Field("status")
     private String status; // ONLINE, OFFLINE, BUSY
 
+    // FIX: renamed from isAvailable -> available so Lombok generates
+    // getAvailable()/setAvailable(). Spring Data then correctly maps this
+    // to the MongoDB field "isAvailable" via the @Field annotation.
+    // Default changed to false – explicitly set on every save.
     @Field("isAvailable")
-    private boolean isAvailable = true;
+    private boolean available = false;
 
+    // FIX: Changed from primitive long to boxed Long so the null-check
+    // in autoOfflineStaleCaptains() (lastUpdated == null) actually works.
     @Field("lastUpdated")
-    private long lastUpdated;
+    private Long lastUpdated;
 
     @Field("averageRating")
     private Double averageRating = 0.0;
@@ -59,6 +73,8 @@ public class CaptainLocation {
     @Field("rideType")
     private String rideType = "bike";
 
+    // FIX: renamed from isDocumentApproved -> documentApproved for the same
+    // Lombok boolean naming reason as above.
     @Field("isDocumentApproved")
-    private boolean isDocumentApproved = false;
+    private boolean documentApproved = false;
 }

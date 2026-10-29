@@ -50,32 +50,45 @@ public class CaptainLocationController {
     }
 
     @PostMapping("/api/captain/location")
-    @Operation (summary = "captaine status captaine ke status check karna ki ye online hai yaa offline",  description=" Captaine ka status btnata hai ki offline hai kya online hai")
+    @Operation(summary = "captaine status captaine ke status check karna ki ye online hai yaa offline",
+               description = "Captaine ka status btnata hai ki offline hai kya online hai. "
+                           + "FIX: status is now REQUIRED — caller must explicitly send ONLINE or OFFLINE. "
+                           + "Old defaultValue=ONLINE was silently marking captains ONLINE on every location ping.")
     public ResponseEntity<?> updateCaptainLocation(
-            @RequestParam double lat, @RequestParam double lng,
-            @RequestParam(required = false, defaultValue = "ONLINE") String status) {
+            @RequestParam double lat,
+            @RequestParam double lng,
+            // FIX: removed defaultValue="ONLINE". The caller must now explicitly pass
+            // status=ONLINE or status=OFFLINE. Previously, any ping without a status
+            // parameter would override a real OFFLINE state back to ONLINE.
+            @RequestParam String status) {
         try {
+            // Validate status value
+            if (!"ONLINE".equalsIgnoreCase(status) && !"OFFLINE".equalsIgnoreCase(status) && !"BUSY".equalsIgnoreCase(status)) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("success", false, "message", "Invalid status. Use ONLINE, OFFLINE, or BUSY."));
+            }
             String email = bookRideService.getLoggedInUserEmail();
-            Map<String, Object> result = captainLocationService.updateLocationFast(lat, lng, status, email);
+            Map<String, Object> result = captainLocationService.updateLocationFast(lat, lng, status.toUpperCase(), email);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("success", false, "message", e.getMessage()));
         }
     }
+
     @GetMapping("/api/captains/online")
-@Operation(summary = "Saare ONLINE captains ki list",
-           description = "ONLINE + available + document APPROVED + pichhle 5 minute me location bheji ho. Location ki zaroorat nahi.")
-public ResponseEntity<?> getAllOnlineCaptains(
-        @Parameter(description = "bike / car ya khali", example = "bike")
-        @RequestParam(required = false) String rideType) {
-    try {
-        return ResponseEntity.ok(captainLocationService.getAllOnlineCaptains(rideType));
-    } catch (Exception e) {
-        return ResponseEntity.badRequest()
-                .body(Map.of("success", false, "message", String.valueOf(e.getMessage())));
+    @Operation(summary = "Saare ONLINE captains ki list",
+               description = "ONLINE + available + document APPROVED + pichhle 5 minute me location bheji ho. Location ki zaroorat nahi.")
+    public ResponseEntity<?> getAllOnlineCaptains(
+            @Parameter(description = "bike / car ya khali", example = "bike")
+            @RequestParam(required = false) String rideType) {
+        try {
+            return ResponseEntity.ok(captainLocationService.getAllOnlineCaptains(rideType));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", String.valueOf(e.getMessage())));
+        }
     }
-}
 
     @GetMapping("/api/captains/nearby")
     @Operation(summary = "get the nearby captains", description = "get the nearby captation ")
