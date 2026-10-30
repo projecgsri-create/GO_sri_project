@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.project.project1.Stock_admin.Stockrepository;
 import com.project.project1.captain.CaptainRepository;
 import com.project.project1.jwt.JwtUtil;
 import com.project.project1.rider.RiderRepository;
@@ -38,6 +39,9 @@ public class AuthController {
     @Autowired
     private CaptainRepository captainRepository;
 
+    @Autowired 
+    private Stockrepository stockRepository;
+
     @Operation(summary = "Naya access token lo (refresh token se)")
     @PostMapping("/auth/refresh")
     public ResponseEntity<Map<String, Object>> refresh(
@@ -64,9 +68,15 @@ public class AuthController {
         }
 
         // Check if user still exists in DB
-        boolean exists = "ROLE_RIDER".equals(r.role())
-                ? riderRepository.findByUseremail(r.email()).isPresent()
-                : captainRepository.findByUseremail(r.email()).isPresent();
+    boolean exists;
+if ("ROLE_RIDER".equals(r.role())) {
+    exists = riderRepository.findByUseremail(r.email()).isPresent();
+} else if ("ROLE_STOCK_ADMIN".equals(r.role())) {
+    exists = stockRepository.findByUseremailIgnoreCase(r.email())
+            .map(com.project.project1.Stock_admin.Stockadmin::isActive).orElse(false);
+} else {
+    exists = captainRepository.findByUseremail(r.email()).isPresent();
+}
 
         if (!exists) {
             refreshTokenService.revokeAllForUser(r.email());

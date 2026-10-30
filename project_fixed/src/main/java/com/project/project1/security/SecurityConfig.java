@@ -99,12 +99,17 @@ public class SecurityConfig {
                                                    .permitAll()
                                                    .requestMatchers(org.springframework.http.HttpMethod.POST, "/auth/refresh", "/auth/logout")
                                                    .permitAll()
+                                                   .requestMatchers(org.springframework.http.HttpMethod.GET, "/quick/image/**")
+                                                .permitAll()
 
                                                 // ── ADMIN only ──
                                                 .requestMatchers(
                                                                 "/document-verify.html", "/document/verify",
                                                                 "/uploads/metadata/json")
                                                 .hasRole("ADMIN")
+                                                //- stock admin only 
+                                                        .requestMatchers("/add", "/quick/**","/stock/me")
+                                                .hasRole("STOCK_ADMIN") 
 
                                                 // ── CAPTAIN or ADMIN ──
                                                 .requestMatchers("/document/view")
@@ -173,7 +178,7 @@ public class SecurityConfig {
 
                                                 // ── Public (no auth required) ──
                                                 .requestMatchers(
-                                                                "/", "/index.html", "/firstpage.html", "/api/test/docs",
+                                                                "/", "/index.html", "/firstpage.html", "/api/test/docs","/stock/login","/stock/register",
 
                                                                 // Rider auth flow
                                                                 "/riderLogin", "/riderSignInForm",
@@ -216,6 +221,8 @@ public class SecurityConfig {
 
                                                                 // Admin login
                                                                 "/admin/login", "/admin-login", "/admin-login.html",
+                                                        
+                                                 
 
                                                                 // Static resources & Test pages
                                                                 "/css/**", "/js/**", "/images/**", "/error",

@@ -128,7 +128,7 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private boolean isPublicUrl(String path) {
         if (path == null) return false;
-        return path.equals("/riderLogin") || path.equals("/login/captain") ||
+        return path.equals("/riderLogin") || path.equals("/login/captain") ||path.equals("/stock/login")||
                path.equals("/SendOTPonemail") || path.equals("/verifyOTP") ||
                path.equals("/saveCaptaindata") || path.equals("/captainotpverify") ||
                path.equals("/captainsetpassword") || path.equals("/Captainforgetpassword") ||

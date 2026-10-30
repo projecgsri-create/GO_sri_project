@@ -55,20 +55,15 @@ public class CaptainLocationController {
                            + "FIX: status is now REQUIRED — caller must explicitly send ONLINE or OFFLINE. "
                            + "Old defaultValue=ONLINE was silently marking captains ONLINE on every location ping.")
     public ResponseEntity<?> updateCaptainLocation(
-            @RequestParam double lat,
-            @RequestParam double lng,
-            // FIX: removed defaultValue="ONLINE". The caller must now explicitly pass
-            // status=ONLINE or status=OFFLINE. Previously, any ping without a status
-            // parameter would override a real OFFLINE state back to ONLINE.
-            @RequestParam String status) {
+            @RequestBody  CaptaineLocationDTO dto) {
         try {
             // Validate status value
-            if (!"ONLINE".equalsIgnoreCase(status) && !"OFFLINE".equalsIgnoreCase(status) && !"BUSY".equalsIgnoreCase(status)) {
+            if (!"ONLINE".equalsIgnoreCase(dto.getStatus()) && !"OFFLINE".equalsIgnoreCase(dto.getStatus()) && !"BUSY".equalsIgnoreCase(dto.getStatus())) {
                 return ResponseEntity.badRequest()
                         .body(Map.of("success", false, "message", "Invalid status. Use ONLINE, OFFLINE, or BUSY."));
             }
             String email = bookRideService.getLoggedInUserEmail();
-            Map<String, Object> result = captainLocationService.updateLocationFast(lat, lng, status.toUpperCase(), email);
+            Map<String, Object> result = captainLocationService.updateLocationFast(dto.getLat(), dto.getLog(), dto.getStatus().toUpperCase(), email);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
