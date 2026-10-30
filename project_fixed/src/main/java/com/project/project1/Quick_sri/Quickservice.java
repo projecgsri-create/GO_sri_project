@@ -274,6 +274,15 @@ public class Quickservice {
                 return error("Image too large (max 2 MB): " + f.getOriginalFilename());
             }
         }
+             for (MultipartFile f : valid) {
+            String ct = f.getContentType();
+            if (ct == null || !java.util.Set.of("image/jpeg", "image/png", "image/webp").contains(ct.toLowerCase())) {
+                return error("Only JPG, PNG or WEBP images are allowed: " + f.getOriginalFilename());
+            }
+            if (f.getSize() > MAX_IMAGE_BYTES) {
+                return error("Image too large (max 2 MB): " + f.getOriginalFilename());
+            }
+        }
 
         for (MultipartFile f : valid) {
             String name = f.getOriginalFilename() != null ? f.getOriginalFilename() : "product-image";

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -114,7 +115,7 @@ public class Quickcontroller {
     @PostMapping(value = "/quick/product/{productId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> uploadImages(
             @PathVariable String productId,
-            @RequestParam("images") List<MultipartFile> images) throws IOException {
+            @RequestPart("images") List<MultipartFile> images) throws IOException {
         return respond(ser.addImages(productId, images));
     }
 
