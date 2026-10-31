@@ -35,7 +35,8 @@ public class SecurityConfig {
         private String adminPassword;
 
         private static final String[] ADMIN_URLS = {
-                        "/document-verify", "/document-verify.html", "/document/verify", "/uploads/metadata/json","/api/captains/online" 
+                        "/document-verify", "/document-verify.html", "/document/verify", "/uploads/metadata/json",
+                        "/api/captains/online"
         };
 
         @Bean
@@ -92,24 +93,40 @@ public class SecurityConfig {
                                 .authorizeHttpRequests(auth -> auth
 
                                                 // Captain sign-up: profile save (token abhi nahi hota)
-                                                .requestMatchers(org.springframework.http.HttpMethod.POST, "/captainprofile")
-                                               
+                                                .requestMatchers(org.springframework.http.HttpMethod.POST,
+                                                                "/captainprofile")
+
                                                 .permitAll()
-                                                   .requestMatchers("/document/upload", "/image/upload","/Idproof/upload")
-                                                   .permitAll()
-                                                   .requestMatchers(org.springframework.http.HttpMethod.POST, "/auth/refresh", "/auth/logout")
-                                                   .permitAll()
-                                                   .requestMatchers(org.springframework.http.HttpMethod.GET, "/quick/image/**")
+                                                .requestMatchers("/document/upload", "/image/upload", "/Idproof/upload")
+                                                .permitAll()
+                                                .requestMatchers(org.springframework.http.HttpMethod.POST,
+                                                                "/auth/refresh", "/auth/logout")
+                                                .permitAll()
+                                                .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                                                "/quick/image/**")
+                                                .permitAll()
+
+                                                // ── Public: admin login + sirf health check ──
+                                                // (yeh ADMIN wale rules se PEHLE hona zaroori hai, kyunki pehla match
+                                                // jeet-ta hai)
+                                                .requestMatchers(
+                                                                "/admin/login", "/admin-login", "/admin-login.html",
+                                                                "/actuator/health", "/actuator/health/**")
                                                 .permitAll()
 
                                                 // ── ADMIN only ──
                                                 .requestMatchers(
                                                                 "/document-verify.html", "/document/verify",
-                                                                "/uploads/metadata/json")
+                                                                "/uploads/metadata/json",
+                                                                "/stock/register","/document/approved",
+                                                                // Actuator (health ke alawa) + Spring Boot Admin
+                                                                // dashboard
+                                                                "/actuator/**", "/admin", "/admin/**",
+                                                                "/instances/**", "/applications/**", "/wallboard/**")
                                                 .hasRole("ADMIN")
-                                                //- stock admin only 
-                                                        .requestMatchers("/add", "/quick/**","/stock/me")
-                                                .hasRole("STOCK_ADMIN") 
+                                                // - stock admin only
+                                                .requestMatchers("/add", "/quick/**", "/stock/me")
+                                                .hasRole("STOCK_ADMIN")
 
                                                 // ── CAPTAIN or ADMIN ──
                                                 .requestMatchers("/document/view")
@@ -118,7 +135,7 @@ public class SecurityConfig {
                                                 // ── RIDER only ──
                                                 .requestMatchers(
                                                                 "/riderGetUserData", "/riderGetProfile",
-                                                                "/api/captains/online" ,
+                                                                "/api/captains/online",
                                                                 "/riderSaveProfile",
                                                                 "/RiderWallet.html", "/bookRide/rider/**",
                                                                 "/homepage.html", "/rider_available_captains.html",
@@ -178,7 +195,8 @@ public class SecurityConfig {
 
                                                 // ── Public (no auth required) ──
                                                 .requestMatchers(
-                                                                "/", "/index.html", "/firstpage.html", "/api/test/docs","/stock/login","/stock/register",
+                                                                "/", "/index.html", "/firstpage.html", "/api/test/docs",
+                                                                "/stock/login",
 
                                                                 // Rider auth flow
                                                                 "/riderLogin", "/riderSignInForm",
@@ -187,18 +205,21 @@ public class SecurityConfig {
                                                                 "/riderSetPassword", "/setpassword.html",
                                                                 "/riderForgetPassword", "/forgetpassword.html",
                                                                 "/riderResetPassword", "/resetpassword.html",
-                                                                "/rider/sendOtp", "/rider/verifyOtp","/verify/OTP",
+                                                                "/rider/sendOtp", "/rider/verifyOtp", "/verify/OTP",
                                                                 "/riderVerifyForgetOtp",
                                                                 "/ridersign-in.html",
 
                                                                 // Captain auth flow
-                                                                "/saveCaptaindata", "/captainotpverify","/SendOTPonemail",
-                                                                "/CaptainOTPverify.html","/verifyOTP","/captainprofile",
+                                                                "/saveCaptaindata", "/captainotpverify",
+                                                                "/SendOTPonemail",
+                                                                "/CaptainOTPverify.html", "/verifyOTP",
+                                                                "/captainprofile",
                                                                 "/captainsetpassword", "/Captainsignsetpassword.html",
                                                                 "/login/captain", "/CaptainLoginpage.html",
                                                                 "/captainsign-in.html",
                                                                 "/CaptainloginOTP.html", "/Captainforgetpassword",
-                                                                "/RiderLoginpage.html", "/RiderloginOTP.html","/captaine_metadata_store",
+                                                                "/RiderLoginpage.html", "/RiderloginOTP.html",
+                                                                "/captaine_metadata_store",
                                                                 "/Ridersignsetpassword.html",
                                                                 "/rider/resendOtp", "/captain/resendOtp",
 
@@ -219,11 +240,6 @@ public class SecurityConfig {
                                                                 "/api/flutter/captain/verify-otp",
                                                                 "/api/flutter/captain/set-password",
 
-                                                                // Admin login
-                                                                "/admin/login", "/admin-login", "/admin-login.html",
-                                                        
-                                                 
-
                                                                 // Static resources & Test pages
                                                                 "/css/**", "/js/**", "/images/**", "/error",
                                                                 "/chat-test.html",
@@ -234,11 +250,9 @@ public class SecurityConfig {
 
                                                                 // WebSocket
                                                                 "/ws/**",
-
-                                                                // Actuator & Spring Boot Admin GUI Dashboard
-                                                                "/actuator/**", "/assets/**", "/instances/**",
-                                                                "/applications/**", "/wallboard/**", "/admin/**",
-                                                                "/admin")
+                                                                // Spring Boot Admin UI ki static files (andar koi data
+                                                                // nahi)
+                                                                "/assets/**")
                                                 .permitAll()
 
                                                 .anyRequest().authenticated());
