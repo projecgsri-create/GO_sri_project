@@ -1,16 +1,24 @@
 package com.project.project1.Quick_sri;
 
+import java.lang.foreign.Linker.Option;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import org.apache.hc.core5.http.HttpStatus;
+import org.springframework.boot.actuate.web.exchanges.HttpExchange.Principal;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.Data;
 
 
@@ -132,5 +140,8 @@ public class Quickcollection {
     private static boolean isBlank(String s) {
         return s == null || s.trim().isEmpty();
     }
+
+
+ 
    
 }
